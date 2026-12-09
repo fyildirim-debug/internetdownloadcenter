@@ -133,7 +133,7 @@ ekler:
 | ffmpeg | İlk ihtiyaçta iner (Linux'ta sistemdeki kullanılır); düzenli güncellenmez, gerekmez |
 | Chrome/Edge eklentisi | Program güncellenince eklenti klasörü yenilenir; eklenti diskteki yeni sürümü görünce kendini yeniden yükler |
 | Firefox/Zen eklentisi | `.xpi` tarayıcının içine kopyalandığı için yeni sürüm elle kurulur (imzalı dağıtımda tarayıcı kendisi günceller) |
-| Programın kendisi | Günde bir GitHub Sürümler sayfası denetlenir; yeni sürüm varsa bildirim gelir ve tepsi menüsünde "Yeni sürümü indir" çıkar. Seçenekler > Genel > "Güncellemeleri denetle" ile kapatılabilir |
+| Programın kendisi | 6 saatte bir GitHub Sürümler sayfası denetlenir. Yeni sürüm varsa indirilir, GitHub'ın verdiği SHA-256 ile doğrulanır ve hiçbir indirme sürmüyorken kendiliğinden kurulur; program yeniden açılır ve kurulum anında süren indirmeler kaldığı yerden sürer. Windows kurulumu, taşınabilir zip ve AppImage sessiz güncellenir; deb/rpm'de yönetici parolası istendiği için kurulum tepsi menüsündeki "Güncellemeyi kur" ile başlar. Seçenekler > Genel'den kapatılabilir; Yardım > "Güncellemeleri denetle" ile elle de denetlenir |
 
 Sistemdeki yt-dlp kullanılıyorsa (dağıtım paketi) güncelleme dağıtımın paket yöneticisine bırakılır.
 

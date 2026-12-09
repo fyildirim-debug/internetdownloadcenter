@@ -18,6 +18,7 @@ import type {
   Queue,
   Settings,
   ToolsStatus,
+  UpdateInfo,
   WindowKind,
 } from './types';
 
@@ -56,6 +57,7 @@ export const EV = {
   pending: 'idc://pending',
   pendingMedia: 'idc://pending-media',
   tools: 'idc://tools',
+  update: 'idc://update',
 } as const;
 
 /** Tip güvenli komut sarmalayıcıları. Argüman adları camelCase (Tauri snake_case'e çevirir). */
@@ -115,6 +117,9 @@ export const api = {
   setGlobalSpeedLimit: (kib: number | null) => call<void>('set_global_speed_limit', { kib }),
   exportList: (path: string) => call<void>('export_list', { path }),
   importList: (path: string) => call<number>('import_list', { path }),
+  updateStatus: () => call<UpdateInfo | null>('update_status'),
+  checkAppUpdate: () => call<UpdateInfo | null>('check_app_update'),
+  installAppUpdate: () => call<void>('install_app_update'),
 };
 
 // ---------- Pencere yardımcıları ----------

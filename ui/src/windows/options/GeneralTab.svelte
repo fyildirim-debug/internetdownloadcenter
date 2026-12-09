@@ -47,6 +47,8 @@
 <label class="check"><input type="checkbox" bind:checked={s.general.closeToTray} />{t('opt.gen.tray')}</label>
 <label class="check"><input type="checkbox" bind:checked={s.general.clipboardMonitor} />{t('opt.gen.clipboard')}</label>
 <label class="check"><input type="checkbox" bind:checked={s.general.playSounds} />{t('opt.gen.sounds')}</label>
+<label class="check"><input type="checkbox" bind:checked={s.general.checkUpdates} />{t('opt.gen.updates')}</label>
+<label class="check indent"><input type="checkbox" bind:checked={s.general.autoInstallUpdates} disabled={!s.general.checkUpdates} />{t('opt.gen.autoUpdate')}</label>
 
 <fieldset class="mt">
   <legend>{t('opt.gen.browsers')}</legend>
@@ -112,6 +114,9 @@
 </div>
 
 <style>
+  .indent {
+    margin-left: 22px;
+  }
   .mt {
     margin-top: 6px;
   }

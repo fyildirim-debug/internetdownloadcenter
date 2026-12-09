@@ -113,6 +113,8 @@ pub struct GeneralSettings {
     pub force_key: String,
     pub play_sounds: bool,
     pub check_updates: bool,
+    /// Yeni sürümü kendiliğinden indirip kur (boştayken).
+    pub auto_install_updates: bool,
 }
 
 impl Default for GeneralSettings {
@@ -127,6 +129,7 @@ impl Default for GeneralSettings {
             force_key: "none".into(),
             play_sounds: true,
             check_updates: true,
+            auto_install_updates: true,
         }
     }
 }

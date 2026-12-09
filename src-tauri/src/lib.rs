@@ -50,6 +50,9 @@ pub fn notify(app: &AppHandle, kind: &str, detail: &str) {
         "update" => t(app, "Yeni sürüm var (tepsi menüsünden indirebilirsiniz)", "New version available (download from the tray menu)"),
         "uptodate" => t(app, "Program güncel", "You have the latest version"),
         "update_failed" => t(app, "Sürüm bilgisi alınamadı", "Could not check for updates"),
+        "update_auto" => t(app, "Yeni sürüm bulundu, boşta olunca kendiliğinden kurulacak", "New version found, it will be installed automatically when idle"),
+        "update_ready" => t(app, "Güncelleme indirildi; kurmak için tepsi menüsünden \"Güncellemeyi kur\"", "Update downloaded; choose \"Install update\" from the tray menu"),
+        "update_installing" => t(app, "Güncelleme kuruluyor, program yeniden açılacak", "Installing update, the app will restart"),
         _ => kind.to_string(),
     };
     let _ = app.notification().builder().title("Internet Download Center").body(format!("{body}: {detail}")).show();
@@ -205,7 +208,7 @@ fn background_updates(app: AppHandle, engine: Engine) {
                 let _ = app.emit("idc://tools", engine.tools().status());
             }
             if s.general.check_updates {
-                updates::check(&app, false).await;
+                updates::auto(&app).await;
             }
             tokio::time::sleep(Duration::from_secs(6 * 3600)).await;
         }
@@ -324,6 +327,7 @@ pub fn run() {
             clipboard::start(handle.clone());
             let h2 = handle.clone();
             std::thread::spawn(move || integration::refresh(&h2));
+            updates::resume_after_update(&handle);
             background_updates(handle.clone(), engine.clone());
 
             if engine.is_first_run() {
@@ -386,6 +390,9 @@ pub fn run() {
             commands::set_global_speed_limit,
             commands::export_list,
             commands::import_list,
+            commands::update_status,
+            commands::check_app_update,
+            commands::install_app_update,
         ])
         .build(tauri::generate_context!())
         .expect("Internet Download Center başlatılamadı");

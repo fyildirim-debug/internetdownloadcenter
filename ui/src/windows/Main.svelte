@@ -382,6 +382,7 @@
         { label: t('menu.help.wizard'), action: () => api.openWindow('wizard') },
         { label: t('menu.help.browsers'), icon: 'browser', action: () => api.openWindow('options', { tab: 'general' }) },
         { label: t('menu.help.tools'), action: () => api.openWindow('options', { tab: 'video' }) },
+        { label: t('menu.help.update'), action: () => api.openWindow('about', { update: '1' }) },
         SEP,
         { label: t('menu.help.about'), icon: 'info', action: () => api.openWindow('about') },
       ] as MenuItem[],
