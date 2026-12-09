@@ -79,11 +79,14 @@ function firefoxManifest() {
   m.browser_specific_settings = {
     gecko: {
       id: IDS.gecko,
-      strict_min_version: '128.0',
+      // data_collection_permissions Firefox 140'ta geldi; daha eskisi için Mozilla uyarı verir.
+      strict_min_version: '140.0',
       data_collection_permissions: { required: ['none'] },
       // İmzalı (kendi dağıtımımız) eklenti güncellemeleri buradan denetler; sürüm iş akışı üretir.
       update_url: 'https://github.com/fyildirim-debug/internetdownloadcenter/releases/latest/download/updates.json',
     },
+    // Android'de aynı alan 142'de geldi.
+    gecko_android: { strict_min_version: '142.0' },
   };
   return m;
 }
