@@ -95,15 +95,17 @@ kaydeder. Eklentinin kendisi tarayıcıya bir kez yüklenir. Seçenekler > Genel
 
 **Firefox, Zen, LibreWolf ve Floorp**
 
-- Mozilla imzalı sürüm (sürüm sayfasında `idc-firefox-signed.xpi` varsa): dosyayı tarayıcıya
-  sürükleyin.
-- Zen, LibreWolf, Firefox Developer Edition ve Nightly'de imzasız kurulum:
-  1. `about:config` sayfasında `xpinstall.signatures.required` değerini `false` yapın.
-  2. `idc-firefox.xpi` dosyasını tarayıcıya sürükleyin.
-- Firefox'un normal sürümü imzasız eklenti kabul etmez. İmzalı paketi kendiniz üretmek için:
-  1. AMO'dan bir API anahtarı alın.
-  2. Bu anahtarı depo sırlarına `AMO_JWT_ISSUER` ve `AMO_JWT_SECRET` olarak ekleyin.
-  3. Sürüm iş akışı `web-ext sign --channel unlisted` ile imzalı `.xpi`'yi kendisi üretir.
+Eklenti Mozilla tarafından imzalıdır (listelenmeyen kanal, mağazada görünmez); ayar değiştirmeden kurulur.
+Firefox 140 ya da daha yenisi gerekir (Zen, LibreWolf ve Floorp'un güncel sürümleri uygun).
+
+1. İmzalı dosyayı indirin:
+   [idc-firefox-1.0.2.xpi](https://github.com/fyildirim-debug/internetdownloadcenter/raw/ccr-9de698f3-rhakcj/extension/signed/idc-firefox-1.0.2.xpi)
+   (sonraki sürümlerde Sürümler sayfasındaki `idc-firefox.xpi`).
+2. Dosyayı tarayıcı penceresine sürükleyip bırakın ve "Ekle"ye basın.
+
+Kurulan eklenti yeni sürümleri `updates.json` üzerinden kendiliğinden alır. Sürüm iş akışı
+imzalamayı `AMO_JWT_ISSUER` ve `AMO_JWT_SECRET` depo sırlarıyla yapar; sırlar yoksa imzasız
+`.xpi` yayımlanır.
 
 Tarayıcınızda "Her dosyanın nereye kaydedileceğini sor" açıksa kapatın; yoksa tarayıcının kendi
 penceresi IDC'den önce açılır.
