@@ -50,9 +50,14 @@ jobs:
       - name: Firefox eklentisini imzala (isteğe bağlı)
         if: env.AMO_JWT_ISSUER != ''
         run: |
+          # Listelenmeyen (kendi dağıtımımız) kanal: Mozilla otomatik imzalar, mağazada görünmez.
           npx -y web-ext@8 sign --channel unlisted --source-dir extension/build/firefox \
-            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" --artifacts-dir extension/build/signed || true
-          if ls extension/build/signed/*.xpi >/dev/null 2>&1; then cp extension/build/signed/*.xpi extension/build/idc-firefox-signed.xpi; fi
+            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" \
+            --artifacts-dir extension/build/signed --approval-timeout 900000 \
+            || echo "::warning::Firefox eklentisi imzalanamadı; imzasız .xpi yayımlanacak"
+          if ls extension/build/signed/*.xpi >/dev/null 2>&1; then
+            cp extension/build/signed/*.xpi extension/build/idc-firefox-signed.xpi
+          fi
       - name: Dosyaları topla
         run: |
           mkdir -p out
@@ -60,8 +65,16 @@ jobs:
           cp target/release/bundle/rpm/*.rpm out/InternetDownloadCenter-${RELEASE_TAG#v}.x86_64.rpm || true
           cp target/release/bundle/appimage/*.AppImage out/InternetDownloadCenter_${RELEASE_TAG#v}_x86_64.AppImage || true
           cp extension/build/idc-chromium.zip out/
-          cp extension/build/idc-firefox.xpi out/
-          cp extension/build/idc-firefox-signed.xpi out/ 2>/dev/null || true
+          VER=${RELEASE_TAG#v}
+          if [ -f extension/build/idc-firefox-signed.xpi ]; then
+            # İmzalı paket asıl dosya olur; Firefox/Zen güncellemeleri updates.json'dan bulur.
+            cp extension/build/idc-firefox-signed.xpi out/idc-firefox.xpi
+            cp extension/build/idc-firefox.xpi out/idc-firefox-unsigned.xpi
+            printf '{"addons":{"idc@furkanyildirim.com":{"updates":[{"version":"%s","update_link":"https://github.com/%s/releases/download/%s/idc-firefox.xpi"}]}}}\n' \
+              "$VER" "$GITHUB_REPOSITORY" "$RELEASE_TAG" > out/updates.json
+          else
+            cp extension/build/idc-firefox.xpi out/
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: linux

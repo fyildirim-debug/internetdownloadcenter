@@ -81,6 +81,8 @@ function firefoxManifest() {
       id: IDS.gecko,
       strict_min_version: '128.0',
       data_collection_permissions: { required: ['none'] },
+      // İmzalı (kendi dağıtımımız) eklenti güncellemeleri buradan denetler; sürüm iş akışı üretir.
+      update_url: 'https://github.com/fyildirim-debug/internetdownloadcenter/releases/latest/download/updates.json',
     },
   };
   return m;
