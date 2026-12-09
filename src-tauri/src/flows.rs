@@ -23,12 +23,12 @@ pub fn maybe_progress_window(app: &AppHandle, id: &str) {
     if silent || s.downloads.progress_dialog == "none" {
         return;
     }
-    windows::open1(app, "progress", "id", id);
+    let mut p = HashMap::from([("id".to_string(), id.to_string())]);
     if s.downloads.progress_dialog == "minimized" {
-        let label = windows::label_for("progress", &HashMap::from([("id".to_string(), id.to_string())]));
-        if let Some(w) = app.get_webview_window(&label) {
-            let _ = w.minimize();
-        }
+        p.insert("minimized".into(), "1".into());
+    }
+    if let Err(e) = windows::open(app, "progress", p) {
+        tracing::error!("ilerleme penceresi açılamadı: {e}");
     }
 }
 

@@ -47,6 +47,15 @@ pub fn label_for(kind: &str, params: &HashMap<String, String>) -> String {
 }
 
 /// Pencereyi açar; zaten açıksa öne getirir.
+/// Oluşturulmakta olan pencereler (aynı pencere iki kez açılmasın).
+static CREATING: parking_lot::Mutex<Vec<String>> = parking_lot::Mutex::new(Vec::new());
+
+/// Pencereyi açar; zaten açıksa öne getirir.
+///
+/// Windows'ta (WebView2) pencere, senkron bir komutun ya da olay işleyicisinin (menü, tepsi,
+/// tek örnek) içinden oluşturulursa kilitlenir ve içi beyaz kalır. Bu yüzden pencere her zaman
+/// ayrı bir iş parçacığında oluşturulur; oluşturma ana iş parçacığına oradan aktarılır.
+/// `minimized=1` parametresi pencereyi simge durumunda açar.
 pub fn open(app: &AppHandle, kind: &str, params: HashMap<String, String>) -> tauri::Result<()> {
     let label = label_for(kind, &params);
     if let Some(w) = app.get_webview_window(&label) {
@@ -55,10 +64,29 @@ pub fn open(app: &AppHandle, kind: &str, params: HashMap<String, String>) -> tau
         let _ = w.set_focus();
         return Ok(());
     }
+    {
+        let mut c = CREATING.lock();
+        if c.contains(&label) {
+            return Ok(());
+        }
+        c.push(label.clone());
+    }
+    let (app, kind) = (app.clone(), kind.to_string());
+    std::thread::spawn(move || {
+        if let Err(e) = build(&app, &kind, &label, params) {
+            tracing::error!("{kind} penceresi açılamadı: {e}");
+        }
+        CREATING.lock().retain(|l| l != &label);
+    });
+    Ok(())
+}
+
+fn build(app: &AppHandle, kind: &str, label: &str, mut params: HashMap<String, String>) -> tauri::Result<()> {
+    let minimized = params.remove("minimized").as_deref() == Some("1");
     let sp = spec(kind);
     let query: Vec<String> = params.iter().map(|(k, v)| format!("{}={}", encode(k), encode(v))).collect();
     let url = format!("index.html#/{}{}{}", kind, if query.is_empty() { "" } else { "?" }, query.join("&"));
-    let mut b = WebviewWindowBuilder::new(app, &label, WebviewUrl::App(url.into()))
+    let mut b = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
         .title("Internet Download Center")
         .inner_size(sp.width, sp.height)
         .resizable(sp.resizable)
@@ -72,6 +100,9 @@ pub fn open(app: &AppHandle, kind: &str, params: HashMap<String, String>) -> tau
         b = b.visible(true);
     }
     let w = b.build()?;
+    if minimized {
+        let _ = w.minimize();
+    }
     if kind == "main" {
         // Kapatınca tepsiye küçül (ayar açıksa).
         let app2 = app.clone();
