@@ -85,6 +85,7 @@ function defaultSettings(): Settings {
       forceKey: 'none',
       playSounds: true,
       checkUpdates: true,
+      autoInstallUpdates: true,
     },
     downloads: {
       defaultConnections: 8,
@@ -677,6 +678,14 @@ export async function invoke(cmd: string, args: Record<string, any> = {}): Promi
       return { version: '1.0.0', os: 'linux', dataDir: '~/.config/internet-download-center', firstRun: !settings.firstRunDone };
     case 'quit_app':
       console.info('[mock] quit');
+      return;
+    case 'update_status':
+      return null;
+    case 'check_app_update':
+      await sleep(600);
+      return { current: '1.0.3', latest: '1.0.4', url: 'https://github.com/fyildirim-debug/internetdownloadcenter/releases/latest', newer: true, kind: 'setup', state: 'idle', progress: null, error: null };
+    case 'install_app_update':
+      console.info('[mock] install update');
       return;
     case 'create_pending': {
       const token = 'p' + Math.random().toString(16).slice(2, 8);

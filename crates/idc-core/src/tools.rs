@@ -214,6 +214,7 @@ impl Tools {
     async fn ensure_inner(&self, update: bool) -> anyhow::Result<()> {
         let dir = self.dir();
         tokio::fs::create_dir_all(&dir).await?;
+        cleanup_old(&dir);
         let client = reqwest::Client::builder().user_agent("InternetDownloadCenter").build()?;
 
         // yt-dlp: resmi tek dosya sürümü (ejs ve curl_cffi dahil).
@@ -287,11 +288,44 @@ impl Tools {
         }
         f.flush().await?;
         drop(f);
-        if to.exists() {
-            let _ = tokio::fs::remove_file(to).await;
-        }
-        tokio::fs::rename(&tmp, to).await?;
+        let (t, d) = (tmp.clone(), to.to_path_buf());
+        tokio::task::spawn_blocking(move || replace_exe(&t, &d)).await??;
         Ok(())
+    }
+}
+
+/// Yeni dosyayı hedefin yerine koyar. Windows'ta çalışan ya da antivirüsün o an taradığı bir
+/// `.exe`'nin üzerine yazılamaz ("Erişim engellendi", os error 5); çalışan dosyanın adı ise
+/// değiştirilebilir. Bu yüzden önce doğrudan değiştirmeyi dener, olmazsa eskisini `.old` adıyla
+/// kenara alır ve kısa aralıklarla yeniden dener. Kenara alınanlar sonraki açılışta silinir.
+pub fn replace_exe(new: &Path, target: &Path) -> anyhow::Result<()> {
+    let mut last: Option<std::io::Error> = None;
+    for i in 0..40u32 {
+        match std::fs::rename(new, target) {
+            Ok(()) => return Ok(()),
+            Err(e) => last = Some(e),
+        }
+        if target.exists() {
+            let old = target.with_extension(format!("old{}", i));
+            let _ = std::fs::remove_file(&old);
+            if std::fs::rename(target, &old).is_ok() {
+                continue;
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+    let e = last.map(|e| e.to_string()).unwrap_or_default();
+    anyhow::bail!("{} yenilenemedi: {e}. Dosya başka bir program (ör. antivirüs) tarafından kullanılıyor olabilir.", target.display())
+}
+
+/// Önceki güncellemelerden kalan `.old*` dosyalarını siler (artık kullanılmıyorlarsa).
+pub fn cleanup_old(dir: &Path) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        if name.rsplit('.').next().map(|x| x.starts_with("old")).unwrap_or(false) || name.ends_with(".download") {
+            let _ = std::fs::remove_file(e.path());
+        }
     }
 }
 
@@ -346,9 +380,11 @@ fn extract_zip_member(zip: &Path, member: &str, to: &Path) -> anyhow::Result<()>
         let mut e = a.by_index(i)?;
         let name = e.name().replace('\\', "/");
         if name.rsplit('/').next() == Some(member) && !e.is_dir() {
-            let mut out = std::fs::File::create(to)?;
+            let tmp = to.with_extension("download");
+            let mut out = std::fs::File::create(&tmp)?;
             std::io::copy(&mut e, &mut out)?;
-            return Ok(());
+            drop(out);
+            return replace_exe(&tmp, to);
         }
     }
     anyhow::bail!("{member} arşivde yok")
@@ -362,10 +398,32 @@ fn extract_tar_xz_member(arc: &Path, member: &str, to: &Path) -> anyhow::Result<
         let mut e = e?;
         let p = e.path()?.to_string_lossy().to_string();
         if p.ends_with(&format!("/bin/{member}")) {
-            let mut out = std::fs::File::create(to)?;
+            let tmp = to.with_extension("download");
+            let mut out = std::fs::File::create(&tmp)?;
             std::io::copy(&mut e, &mut out)?;
-            return Ok(());
+            drop(out);
+            return replace_exe(&tmp, to);
         }
     }
     anyhow::bail!("{member} arşivde yok")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replace_and_cleanup() {
+        let d = tempfile::tempdir().unwrap();
+        let target = d.path().join("yt-dlp.exe");
+        std::fs::write(&target, b"eski").unwrap();
+        let new = d.path().join("yt-dlp.download");
+        std::fs::write(&new, b"yeni").unwrap();
+        replace_exe(&new, &target).unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), b"yeni");
+        std::fs::write(d.path().join("yt-dlp.old3"), b"x").unwrap();
+        cleanup_old(d.path());
+        assert!(!d.path().join("yt-dlp.old3").exists());
+        assert!(target.exists());
+    }
 }

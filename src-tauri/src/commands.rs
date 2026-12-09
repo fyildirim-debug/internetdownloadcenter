@@ -419,3 +419,20 @@ pub fn import_list(st: State<AppState>, path: String) -> R<u32> {
     }
     Ok(n)
 }
+
+#[tauri::command]
+pub fn update_status() -> Option<crate::updates::UpdateInfo> {
+    crate::updates::status()
+}
+
+/// "Güncellemeleri denetle": sonucu bildirimle de gösterir.
+#[tauri::command]
+pub async fn check_app_update(app: AppHandle) -> R<Option<crate::updates::UpdateInfo>> {
+    Ok(crate::updates::check(&app, true).await)
+}
+
+/// Yeni sürümü indirir, kurar ve programı yeniden açar.
+#[tauri::command]
+pub async fn install_app_update(app: AppHandle) -> R<()> {
+    crate::updates::install(&app).await.map_err(e)
+}

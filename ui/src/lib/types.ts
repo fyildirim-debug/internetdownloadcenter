@@ -288,6 +288,22 @@ export interface GeneralSettings {
   forceKey: string;
   playSounds: boolean;
   checkUpdates: boolean;
+  /** Yeni sürümü kendiliğinden indirip kur (boştayken). */
+  autoInstallUpdates: boolean;
+}
+
+/** Programın kendi güncellemesinin durumu. */
+export interface UpdateInfo {
+  current: string;
+  latest: string;
+  url: string;
+  newer: boolean;
+  /** `setup`, `portable`, `appimage`, `deb`, `rpm`, `unknown` */
+  kind: string;
+  /** `idle`, `downloading`, `ready`, `installing`, `error` */
+  state: string;
+  progress: number | null;
+  error: string | null;
 }
 
 export interface DownloadSettings {

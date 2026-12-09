@@ -40,7 +40,13 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     m.append(&MenuItem::with_id(app, "options", tr(app, "options"), true, None::<&str>)?)?;
     match crate::updates::available() {
         Some(u) => {
-            let label = if crate::lang(&s) == "tr" { format!("Yeni sürümü indir ({})", u.latest) } else { format!("Download new version ({})", u.latest) };
+            let auto = u.kind != crate::updates::InstallKind::Unknown;
+            let label = match (crate::lang(&s) == "tr", auto) {
+                (true, true) => format!("Güncellemeyi kur ({})", u.latest),
+                (true, false) => format!("Yeni sürümü indir ({})", u.latest),
+                (false, true) => format!("Install update ({})", u.latest),
+                (false, false) => format!("Download new version ({})", u.latest),
+            };
             m.append(&MenuItem::with_id(app, "update", label, true, None::<&str>)?)?;
         }
         None => m.append(&MenuItem::with_id(app, "check", tr(app, "check"), true, None::<&str>)?)?,
@@ -72,8 +78,18 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                 }
                 "options" => crate::windows::open1(app, "options", "tab", "general"),
                 "update" => {
-                    let url = crate::updates::available().map(|u| u.url).unwrap_or_else(|| crate::updates::RELEASES_PAGE.into());
-                    let _ = tauri_plugin_opener::open_url(url, None::<&str>);
+                    let u = crate::updates::available();
+                    if u.as_ref().map(|u| u.kind != crate::updates::InstallKind::Unknown).unwrap_or(false) {
+                        let app = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            if let Err(e) = crate::updates::install(&app).await {
+                                crate::notify(&app, "update_failed", &e.to_string());
+                            }
+                        });
+                    } else {
+                        let url = u.map(|u| u.url).unwrap_or_else(|| crate::updates::RELEASES_PAGE.into());
+                        let _ = tauri_plugin_opener::open_url(url, None::<&str>);
+                    }
                 }
                 "check" => {
                     let app = app.clone();
