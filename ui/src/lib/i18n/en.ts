@@ -385,6 +385,7 @@ const en: Dict = {
   'opt.dl.progress.minimized': 'Show minimized',
   'opt.dl.progress.none': 'Don’t show',
   'opt.dl.complete': 'Show “Download complete” dialog',
+  'opt.dl.onTop': 'Keep download windows always on top',
   'opt.dl.fileInfo': 'Show “Download File Info” dialog for browser downloads',
   'opt.dl.startImmediately': 'Start downloading immediately while the dialog is shown',
   'opt.dl.duplicate': 'If a file with the same name exists',

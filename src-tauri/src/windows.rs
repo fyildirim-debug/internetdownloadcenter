@@ -46,7 +46,31 @@ pub fn label_for(kind: &str, params: &HashMap<String, String>) -> String {
     }
 }
 
-/// Pencereyi açar; zaten açıksa öne getirir.
+/// İndirmeyle ilgili, açıldığında kesinlikle öne gelmesi gereken pencereler.
+fn is_download_window(kind: &str) -> bool {
+    matches!(kind, "fileinfo" | "progress" | "complete" | "media" | "links" | "addurl")
+}
+
+/// Pencereyi diğer programların (ör. tarayıcının) önüne getirir.
+///
+/// Windows, arka plandaki bir programın odağı almasına izin vermez; tarayıcıda bir bağlantıya
+/// tıklanınca açılan pencere bu yüzden tarayıcının arkasında kalır. "Her zaman üstte" bayrağı bu
+/// engele takılmaz. Ayar açıksa bayrak kalır, kapalıysa pencere öne geldikten sonra kaldırılır.
+fn bring_to_front(app: &AppHandle, w: &tauri::WebviewWindow) {
+    let pin = app.state::<crate::state::AppState>().engine.settings().downloads.windows_on_top;
+    let _ = w.unminimize();
+    let _ = w.show();
+    let _ = w.set_always_on_top(true);
+    let _ = w.set_focus();
+    if !pin {
+        let w = w.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(1200));
+            let _ = w.set_always_on_top(false);
+        });
+    }
+}
+
 /// Oluşturulmakta olan pencereler (aynı pencere iki kez açılmasın).
 static CREATING: parking_lot::Mutex<Vec<String>> = parking_lot::Mutex::new(Vec::new());
 
@@ -59,9 +83,13 @@ static CREATING: parking_lot::Mutex<Vec<String>> = parking_lot::Mutex::new(Vec::
 pub fn open(app: &AppHandle, kind: &str, params: HashMap<String, String>) -> tauri::Result<()> {
     let label = label_for(kind, &params);
     if let Some(w) = app.get_webview_window(&label) {
-        let _ = w.unminimize();
-        let _ = w.show();
-        let _ = w.set_focus();
+        if is_download_window(kind) {
+            bring_to_front(app, &w);
+        } else {
+            let _ = w.unminimize();
+            let _ = w.show();
+            let _ = w.set_focus();
+        }
         return Ok(());
     }
     {
@@ -99,9 +127,15 @@ fn build(app: &AppHandle, kind: &str, label: &str, mut params: HashMap<String, S
     if kind == "main" {
         b = b.visible(true);
     }
+    let front = is_download_window(kind) && !minimized;
+    if front {
+        b = b.always_on_top(true);
+    }
     let w = b.build()?;
     if minimized {
         let _ = w.minimize();
+    } else if front {
+        bring_to_front(app, &w);
     }
     if kind == "main" {
         // Kapatınca tepsiye küçül (ayar açıksa).

@@ -15,6 +15,7 @@
   </select>
 </div>
 <label class="check"><input type="checkbox" bind:checked={s.downloads.showCompleteDialog} />{t('opt.dl.complete')}</label>
+<label class="check"><input type="checkbox" bind:checked={s.downloads.windowsOnTop} />{t('opt.dl.onTop')}</label>
 <label class="check"><input type="checkbox" bind:checked={s.downloads.showFileInfoDialog} />{t('opt.dl.fileInfo')}</label>
 <label class="check ind"><input type="checkbox" bind:checked={s.downloads.startImmediatelyWithDialog} disabled={!s.downloads.showFileInfoDialog} />{t('opt.dl.startImmediately')}</label>
 <label class="check"><input type="checkbox" bind:checked={s.downloads.preallocate} />{t('opt.dl.preallocate')}</label>

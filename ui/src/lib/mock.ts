@@ -94,6 +94,7 @@ function defaultSettings(): Settings {
       startImmediatelyWithDialog: false,
       progressDialog: 'normal',
       showCompleteDialog: true,
+      windowsOnTop: true,
       duplicateAction: 'rename',
       retryCount: 20,
       retryDelaySec: 5,
