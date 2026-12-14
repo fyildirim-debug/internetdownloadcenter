@@ -148,6 +148,9 @@ pub struct DownloadSettings {
     /// `normal`, `minimized`, `none`.
     pub progress_dialog: String,
     pub show_complete_dialog: bool,
+    /// İndirme pencereleri (dosya bilgisi, ilerleme, tamamlandı, kalite seçimi) hep en üstte kalsın.
+    /// Kapalıyken de pencereler açılırken öne gelir, ama sonra arkaya alınabilir.
+    pub windows_on_top: bool,
     /// Aynı adda dosya: `ask`, `rename`, `overwrite`.
     pub duplicate_action: String,
     pub retry_count: u32,
@@ -170,6 +173,7 @@ impl Default for DownloadSettings {
             start_immediately_with_dialog: false,
             progress_dialog: "normal".into(),
             show_complete_dialog: true,
+            windows_on_top: true,
             duplicate_action: "rename".into(),
             retry_count: 20,
             retry_delay_sec: 5,

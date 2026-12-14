@@ -401,6 +401,7 @@ const tr = {
   'opt.dl.progress.minimized': 'Küçültülmüş göster',
   'opt.dl.progress.none': 'Gösterme',
   'opt.dl.complete': '“İndirme tamamlandı” penceresini göster',
+  'opt.dl.onTop': 'İndirme pencerelerini her zaman en üstte tut',
   'opt.dl.fileInfo': 'Tarayıcıdan yakalanan indirmelerde “İndirme Dosya Bilgisi” penceresini göster',
   'opt.dl.startImmediately': 'Pencere açıkken indirmeye hemen başla',
   'opt.dl.duplicate': 'Aynı adda dosya varsa',

@@ -313,6 +313,8 @@ export interface DownloadSettings {
   startImmediatelyWithDialog: boolean;
   progressDialog: 'normal' | 'minimized' | 'none' | string;
   showCompleteDialog: boolean;
+  /** İndirme pencereleri hep en üstte kalsın. */
+  windowsOnTop: boolean;
   duplicateAction: 'ask' | 'rename' | 'overwrite' | string;
   retryCount: number;
   retryDelaySec: number;
