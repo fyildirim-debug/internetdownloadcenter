@@ -99,7 +99,7 @@ Eklenti Mozilla tarafından imzalıdır (listelenmeyen kanal, mağazada görünm
 Firefox 140 ya da daha yenisi gerekir (Zen, LibreWolf ve Floorp'un güncel sürümleri uygun).
 
 1. İmzalı dosyayı indirin:
-   [idc-firefox-1.0.2.xpi](https://github.com/fyildirim-debug/internetdownloadcenter/raw/ccr-9de698f3-rhakcj/extension/signed/idc-firefox-1.0.2.xpi)
+   [idc-firefox-1.0.2.xpi](https://github.com/fyildirim-debug/internetdownloadcenter/raw/main/extension/signed/idc-firefox-1.0.2.xpi)
    (sonraki sürümlerde Sürümler sayfasındaki `idc-firefox.xpi`).
 2. Dosyayı tarayıcı penceresine sürükleyip bırakın ve "Ekle"ye basın.
 

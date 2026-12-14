@@ -8,7 +8,7 @@ on:
       tag:
         description: "Sürüm etiketi (ör. v1.0.0)"
         required: true
-        default: "v1.0.5"
+        default: "v1.0.6"
       publish:
         description: "GitHub sürümü olarak yayımla"
         type: boolean
