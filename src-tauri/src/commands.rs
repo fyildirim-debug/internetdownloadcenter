@@ -18,7 +18,7 @@ fn e(x: impl std::fmt::Display) -> String {
     x.to_string()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_downloads(st: State<AppState>) -> Vec<DownloadView> {
     st.engine.list()
 }
@@ -174,7 +174,13 @@ pub fn save_settings(app: AppHandle, st: State<AppState>, settings: Settings) ->
     if old.general.clipboard_monitor != s.general.clipboard_monitor {
         crate::clipboard::reset();
     }
-    crate::tray::refresh(&app);
+    #[cfg(windows)]
+    if old.theme != s.theme {
+        app.set_theme(windows::native_theme(&s.theme));
+    }
+    if old.language != s.language || old.connection.speed_limit_enabled != s.connection.speed_limit_enabled {
+        crate::tray::refresh(&app);
+    }
     Ok(s)
 }
 

@@ -6,25 +6,33 @@ import type { Category, Queue, Settings } from './types';
 export const app = $state<{ settings: Settings | null; ready: boolean }>({ settings: null, ready: false });
 
 let started = false;
+let revision = 0;
+export const appearance = $state({ dark: false });
 
 /** Ayarları yükler, dili ve temayı uygular, değişiklikleri dinler. */
 export async function initApp(): Promise<Settings> {
   if (!started) {
     started = true;
-    await on<Settings>(EV.settings, (s) => applySettings(s));
+    // Dinleyici kurulurken ilk ayar isteğini bekletme.
+    void on<Settings>(EV.settings, applySettings).catch((error) => {
+      console.error('Ayarlar dinlenemedi', error);
+    });
     if (typeof window !== 'undefined' && window.matchMedia) {
       window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
         if (app.settings) applyTheme(app.settings.theme);
       });
     }
   }
+  const before = revision;
   const s = await api.getSettings();
-  applySettings(s);
+  // İstek sürerken daha güncel bir ayar olayı gelmiş olabilir.
+  if (revision === before || !app.settings) applySettings(s);
   app.ready = true;
-  return s;
+  return app.settings ?? s;
 }
 
 export function applySettings(s: Settings) {
+  revision++;
   app.settings = s;
   setLanguage(s.language);
   applyTheme(s.theme);
@@ -34,6 +42,7 @@ export function applyTheme(theme: string) {
   const dark =
     theme === 'dark' ||
     (theme === 'system' && typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  appearance.dark = !!dark;
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
 }
 

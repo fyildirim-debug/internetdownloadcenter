@@ -3,7 +3,7 @@
   import type { MenuItem } from '../menu';
   import MenuList from './MenuList.svelte';
 
-  let { menus }: { menus: { label: string; items: MenuItem[] }[] } = $props();
+  let { menus, children }: { children: import('svelte').Snippet; menus: { label: string; items: MenuItem[] }[] } = $props();
   let open = $state<number | null>(null);
 
   function toggle(i: number) {
@@ -46,6 +46,7 @@
       {/if}
     </div>
   {/each}
+  {@render children()}
 </nav>
 
 <style>
