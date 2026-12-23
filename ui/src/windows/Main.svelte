@@ -10,7 +10,7 @@
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte';
   import { api, EV, on, pickFile, readClipboard, writeClipboard } from '../lib/api';
   import { t, lang } from '../lib/i18n/index.svelte';
-  import { app, queueName, saveSettings } from '../lib/state.svelte';
+  import { app, appearance, queueName, saveSettings } from '../lib/state.svelte';
   import { SEP, type Filter, type MenuItem, type ToolButton } from '../lib/menu';
   import type { DownloadView, ProgressTick, Settings } from '../lib/types';
   import { isValidUrl as validUrl } from '../lib/format';
@@ -249,7 +249,7 @@
     }
   }
   async function setTheme(theme: string) {
-    if (!app.settings) return;
+    if (!app.settings || app.settings.theme === theme) return;
     const s = $state.snapshot(app.settings) as Settings;
     s.theme = theme;
     await saveSettings(s);
@@ -485,7 +485,26 @@
   ondragleave={(e) => { if (e.currentTarget === e.target) dragOver = false; }}
   ondrop={onDrop}
 >
-  <MenuBar {menus} />
+  <MenuBar {menus}>
+    {@const action = appearance.dark ? t('app.day') : t('app.night')}
+    <button
+      class="theme-toggle"
+      aria-label={action}
+      title={action}
+      onclick={() => setTheme(appearance.dark ? 'light' : 'dark')}
+    >
+      {#if appearance.dark}
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="4.5" fill="var(--sun)" />
+          <path d="M12 1.5v3m0 15v3M1.5 12h3m15 0h3M4.6 4.6l2.1 2.1m10.6 10.6 2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" />
+        </svg>
+      {:else}
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path fill="var(--moon)" d="M20.9 14.1A9.3 9.3 0 0 1 9.9 3.1a9 9 0 1 0 11 11Z" />
+        </svg>
+      {/if}
+    </button>
+  </MenuBar>
   {#if showToolbar}<Toolbar {buttons} />{/if}
   <div class="content">
     {#if showTree}
@@ -522,6 +541,31 @@
 {/if}
 
 <style>
+  .theme-toggle svg {
+    width: 15px;
+    height: 15px;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    --sun: #ffbf38;
+    --moon: #91baff;
+  }
+  .theme-toggle {
+    margin: auto 3px auto auto;
+    display: grid;
+    place-items: center;
+    height: 20px;
+    min-width: 30px;
+    padding: 0;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 3px;
+  }
+  .theme-toggle:hover {
+    background: var(--hover);
+    border-color: var(--hover-border);
+  }
   .main {
     height: 100%;
     display: flex;

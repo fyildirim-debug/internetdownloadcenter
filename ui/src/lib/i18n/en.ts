@@ -4,6 +4,10 @@ import type { Dict } from './tr';
 const en: Dict = {
   'app.name': 'Internet Download Center',
   'app.short': 'IDC',
+  'app.loadFailed': 'Could not load this window.',
+  'app.retry': 'Retry',
+  'app.day': 'Light',
+  'app.night': 'Dark',
 
   'menu.tasks': 'Tasks',
   'menu.file': 'File',

@@ -2,6 +2,10 @@
 const tr = {
   'app.name': 'Internet Download Center',
   'app.short': 'IDC',
+  'app.loadFailed': 'Pencere açılamadı.',
+  'app.retry': 'Yeniden dene',
+  'app.day': 'Gündüz',
+  'app.night': 'Gece',
 
   // Menüler
   'menu.tasks': 'Görevler',

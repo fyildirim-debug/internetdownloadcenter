@@ -109,18 +109,46 @@ pub fn open(app: &AppHandle, kind: &str, params: HashMap<String, String>) -> tau
     Ok(())
 }
 
+#[cfg(windows)]
+pub fn native_theme(theme: &str) -> Option<tauri::Theme> {
+    match theme {
+        "light" => Some(tauri::Theme::Light),
+        "dark" => Some(tauri::Theme::Dark),
+        _ => None,
+    }
+}
+
 fn build(app: &AppHandle, kind: &str, label: &str, mut params: HashMap<String, String>) -> tauri::Result<()> {
     let minimized = params.remove("minimized").as_deref() == Some("1");
     let sp = spec(kind);
     let query: Vec<String> = params.iter().map(|(k, v)| format!("{}={}", encode(k), encode(v))).collect();
     let url = format!("index.html#/{}{}{}", kind, if query.is_empty() { "" } else { "?" }, query.join("&"));
+    // WebView2 ilk kareyi çizerken kayıtlı temayı kullan.
+    let settings = app.state::<crate::state::AppState>().engine.settings();
+    let theme = match settings.theme.as_str() {
+        "dark" => "dark",
+        "light" => "light",
+        _ => "system",
+    };
     let mut b = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
         .title("Internet Download Center")
         .inner_size(sp.width, sp.height)
         .resizable(sp.resizable)
         .center()
         .focused(true)
-        .initialization_script(format!("window.__IDC_SYS_LANG__ = '{}';", crate::sys_lang()));
+        .initialization_script(format!(
+            "window.__IDC_SYS_LANG__ = '{}'; window.__IDC_THEME__ = '{theme}';",
+            crate::sys_lang()
+        ));
+    if theme == "dark" {
+        b = b.background_color(tauri::window::Color(35, 38, 43, 255));
+    } else if theme == "light" {
+        b = b.background_color(tauri::window::Color(240, 240, 240, 255));
+    }
+    #[cfg(windows)]
+    {
+        b = b.theme(native_theme(theme));
+    }
     if let Some((w, h)) = sp.min {
         b = b.min_inner_size(w, h);
     }
