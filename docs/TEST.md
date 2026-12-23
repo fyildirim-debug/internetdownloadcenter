@@ -83,10 +83,21 @@ Chromium birlikte çalıştırıldı.
 |---|---|
 | Araç yöneticisi: yt-dlp ve deno'nun GitHub'dan indirilmesi, ffmpeg'in sistemde bulunması | Geçti |
 | HLS akışı (`test-streams.mux.dev`): 5 çözünürlüğün listelenmesi, 184p'nin 8 paralel parçayla indirilmesi | Geçti |
+| ffmpeg'i olmayan gerçek Windows'ta ayrı görüntü + ses (`windows-deneme.yml`): ffmpeg'in kendiliğinden inmesi, birleşme | Geçti: klasörde tek, sesli video kaldı |
+| yt-dlp'nin birleştirmeden "bitti" demesi | Geçti: indirme hata sayılır, 0 baytlık dosya oluşmaz |
 | YouTube | Bulut makinesinin IP'si YouTube tarafından "bot doğrulaması" ile engellendi |
 
 YouTube engeli bu ortama özgüdür. Ev bağlantısında ve eklenti tarayıcı çerezlerini aktardığında
 bu engel beklenmez; yine de YouTube indirmesi gerçek bir tarayıcıyla burada denenemedi.
+
+## Dosyayı dışarı sürükleme
+
+| Senaryo | Sonuç |
+|---|---|
+| Windows: "İndirme tamamlandı" penceresinden Gezgin'e (`tests/e2e/windows-drag.ps1`, gerçek fare olayları) | Geçti: Türkçe adlı dosya taşındı, kayıt yeni yeri gösterdi |
+| Linux X11: Thunar'a (`tests/e2e/drag.sh`) | Geçti |
+| Linux X11: Esc ile vazgeçme ve kendi penceresine bırakma | Geçti: dosya yerinde kaldı, pencere çalışmaya devam etti |
+| Wayland, Dolphin, Nautilus, başka diske taşıma | Denenmedi |
 
 ## Güncellemeler
 
