@@ -84,8 +84,20 @@
 
   const running = $derived(d != null && (d.status === 'downloading' || d.status === 'connecting' || d.status === 'processing' || d.status === 'queued'));
 
+  // İlk videoda ffmpeg iner; pencere o sırada "Bağlanıyor"da takılı görünmesin.
+  let tool = $state<[string, number, number] | null>(null);
+  $effect(() => {
+    if (d?.kind !== 'media' || d.status !== 'connecting') {
+      tool = null;
+      return;
+    }
+    const iv = setInterval(() => api.toolsProgress().then((x) => (tool = x)).catch(() => {}), 700);
+    return () => clearInterval(iv);
+  });
+
   const statusLine = $derived.by(() => {
     if (!d) return '';
+    if (d.status === 'connecting' && tool && tool[2] > 0) return t('status.toolDownload', { name: tool[0], pct: Math.floor((tool[1] * 100) / tool[2]) });
     if (d.status === 'downloading') return t('status.receiving');
     if (d.status === 'error') return formatError(d.error);
     return t(`status.${d.status}`);

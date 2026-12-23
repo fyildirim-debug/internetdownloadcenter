@@ -189,6 +189,12 @@ pub fn tools_status(st: State<AppState>) -> ToolsStatus {
     st.engine.tools().status()
 }
 
+/// Süren araç indirmesi (ör. ilk videoda ffmpeg): `("ffmpeg", inen, toplam)`.
+#[tauri::command]
+pub fn tools_progress(st: State<AppState>) -> Option<(String, u64, u64)> {
+    st.engine.tools().download_progress()
+}
+
 #[tauri::command]
 pub async fn tools_update(app: AppHandle, st: State<'_, AppState>) -> R<ToolsStatus> {
     let tools = st.engine.tools().clone();

@@ -192,6 +192,39 @@ impl Tools {
         *self.busy.lock()
     }
 
+    /// Süren araç indirmesi: ad, inen ve toplam bayt.
+    pub fn download_progress(&self) -> Option<(String, u64, u64)> {
+        self.progress.lock().clone()
+    }
+
+    /// ffmpeg yoksa kurar; başka bir kurulum sürüyorsa bitmesini bekler.
+    ///
+    /// Çoğu site (Instagram, YouTube, X) görüntüyle sesi ayrı dosyalarda verir. ffmpeg yokken
+    /// yt-dlp bunları birleştirmez ama hata da vermez; klasörde iki yarım dosya kalır.
+    pub async fn need_ffmpeg(&self) -> anyhow::Result<()> {
+        loop {
+            if self.ffmpeg().is_some() {
+                return Ok(());
+            }
+            if self.is_busy() {
+                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                continue;
+            }
+            match self.ensure(false).await {
+                Ok(_) => anyhow::ensure!(self.ffmpeg().is_some(), "ffmpeg bu sistem için indirilemiyor"),
+                // Araya başka bir kurulum girdiyse onu bekle.
+                Err(_) if self.ffmpeg().is_some() || self.is_busy() => {}
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
+    /// IDC'nin indirdiği ama çalışmayan ffmpeg'i siler; sonraki kullanımda yeniden iner.
+    pub fn discard_ffmpeg(&self) -> bool {
+        let p = self.managed("ffmpeg");
+        p.is_file() && std::fs::remove_file(p).is_ok()
+    }
+
     /// Eksik araçları indirir; `update` ise yt-dlp'yi de günceller.
     pub async fn ensure(&self, update: bool) -> anyhow::Result<ToolsStatus> {
         {
@@ -217,17 +250,28 @@ impl Tools {
         cleanup_old(&dir);
         let client = reqwest::Client::builder().user_agent("InternetDownloadCenter").build()?;
 
-        // yt-dlp: resmi tek dosya sürümü (ejs ve curl_cffi dahil).
+        // Biri inmezse diğerleri yine kurulsun; ilk hata sonda bildirilir.
+        let yt = self.ensure_ytdlp(&client, update).await;
+        let ff = self.ensure_ffmpeg(&client, &dir).await;
+        let deno = self.ensure_deno(&client, update).await;
+        yt.and(ff).and(deno)
+    }
+
+    /// yt-dlp: resmi tek dosya sürümü (ejs ve curl_cffi dahil).
+    async fn ensure_ytdlp(&self, client: &reqwest::Client, update: bool) -> anyhow::Result<()> {
         let yt = self.managed("yt-dlp");
         // Paketle gelen sürüm varsa yalnız güncellemede indir; güncel sürüm veri klasörüne yazılır ve önceliklidir.
         if update || self.ytdlp().is_none() {
             let asset = ytdlp_asset();
             let url = format!("https://github.com/yt-dlp/yt-dlp/releases/latest/download/{asset}");
-            self.fetch(&client, "yt-dlp", &url, &yt).await?;
+            self.fetch(client, "yt-dlp", &url, &yt).await?;
             make_executable(&yt);
         }
+        Ok(())
+    }
 
-        // deno: YouTube imza çözümü için.
+    /// deno: YouTube imza çözümü için.
+    async fn ensure_deno(&self, client: &reqwest::Client, update: bool) -> anyhow::Result<()> {
         let deno = self.managed("deno");
         // IDC'nin indirdiği deno ayda bir yenilenir (YouTube imza çözümü yeni sürüm isteyebilir).
         let deno_old = deno.is_file()
@@ -236,23 +280,26 @@ impl Tools {
             if let Some(asset) = deno_asset() {
                 let url = format!("https://github.com/denoland/deno/releases/latest/download/{asset}");
                 let zip = crate::paths::temp_dir().join(asset);
-                self.fetch(&client, "deno", &url, &zip).await?;
+                self.fetch(client, "deno", &url, &zip).await?;
                 let target = deno.clone();
                 tokio::task::spawn_blocking(move || extract_zip_member(&zip, &exe("deno"), &target)).await??;
                 make_executable(&deno);
             }
         }
+        Ok(())
+    }
 
-        // ffmpeg: sistemde yoksa yt-dlp'nin ffmpeg derlemeleri.
-        let ff = self.managed("ffmpeg");
-        if !ff.is_file() && which("ffmpeg").is_none() {
+    /// ffmpeg: sistemde yoksa yt-dlp'nin ffmpeg derlemeleri.
+    async fn ensure_ffmpeg(&self, client: &reqwest::Client, dir: &Path) -> anyhow::Result<()> {
+        if self.ffmpeg().is_none() {
             if let Some((asset, is_zip)) = ffmpeg_asset() {
                 let url = format!("https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/{asset}");
                 let arc = crate::paths::temp_dir().join(asset);
-                self.fetch(&client, "ffmpeg", &url, &arc).await?;
-                let d2 = dir.clone();
+                self.fetch(client, "ffmpeg", &url, &arc).await?;
+                let d2 = dir.to_path_buf();
                 tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
-                    for name in ["ffmpeg", "ffprobe"] {
+                    // ffmpeg en son: göründüğü anda ikisi de hazır demektir.
+                    for name in ["ffprobe", "ffmpeg"] {
                         let target = d2.join(exe(name));
                         if is_zip {
                             extract_zip_member(&arc, &exe(name), &target)?;

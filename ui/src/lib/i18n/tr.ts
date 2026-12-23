@@ -103,6 +103,7 @@ const tr = {
   // Durumlar
   'status.queued': 'Kuyrukta',
   'status.connecting': 'Bağlanıyor…',
+  'status.toolDownload': 'Video aracı ({name}) indiriliyor: %{pct}. Yalnız ilk videoda gerekir…',
   'status.downloading': 'İndiriliyor',
   'status.paused': 'Duraklatıldı',
   'status.processing': 'İşleniyor…',
@@ -549,6 +550,8 @@ const tr = {
   'err.changed': 'Dosya sunucuda değişmiş',
   'err.ytdlp_failed': 'Video indirilemedi',
   'err.tools_missing': 'Video araçları kurulu değil',
+  'err.ffmpeg_missing': 'Görüntü ile sesi birleştiren ffmpeg kurulamadı',
+  'err.merge_failed': 'Görüntü ile ses birleştirilemedi',
   'err.checksum_mismatch': 'Sağlama değeri tutmuyor',
   'err.cancelled': 'İptal edildi',
   'err.unknown': 'Bilinmeyen hata',

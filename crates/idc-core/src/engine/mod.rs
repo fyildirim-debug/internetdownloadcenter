@@ -589,6 +589,7 @@ impl Engine {
                     err = Some("etkin indirmenin adı/klasörü değiştirilemez");
                 } else {
                     let old_part = d.part_path();
+                    let old_tmp = crate::media::parts_dir(d);
                     let old_target = d.target_path();
                     if let Some(n) = rename.clone() {
                         d.file_name = n;
@@ -598,6 +599,7 @@ impl Engine {
                     }
                     // Taşıma kilit dışında yapılır (başka diske kopyalama uzun sürebilir).
                     moves.push((old_part, d.part_path()));
+                    moves.push((old_tmp, crate::media::parts_dir(d)));
                     if d.status == Status::Completed {
                         moves.push((old_target, d.target_path()));
                     }
@@ -644,6 +646,10 @@ impl Engine {
                 }
                 if let Err(e) = move_file(&from, &to) {
                     tracing::warn!("{} taşınamadı: {e}", from.display());
+                    // Videonun geçici parça klasörü başka diske taşınamaz; sahipsiz kalmasın.
+                    if from.is_dir() {
+                        let _ = std::fs::remove_dir_all(&from);
+                    }
                 }
             }
         }

@@ -79,6 +79,10 @@ pub async fn finish_file(inner: &Arc<Inner>, id: &str, part: &Path) -> Outcome {
 
 /// İnternetten gelen dosyayı işaretler: Windows'ta Zone.Identifier, Linux'ta xdg kaynak özniteliği.
 pub fn mark_origin(path: &Path, url: &str, referer: Option<&str>) {
+    // Windows'ta olmayan bir dosyaya işaret yazmak 0 baytlık bir dosya oluşturur.
+    if !path.is_file() {
+        return;
+    }
     #[cfg(windows)]
     {
         let ads = format!("{}:Zone.Identifier", path.display());

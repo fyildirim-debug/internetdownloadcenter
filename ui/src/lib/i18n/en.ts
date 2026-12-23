@@ -100,6 +100,7 @@ const en: Dict = {
 
   'status.queued': 'Queued',
   'status.connecting': 'Connecting…',
+  'status.toolDownload': 'Downloading video tool ({name}): {pct}%. Only needed for the first video…',
   'status.downloading': 'Downloading',
   'status.paused': 'Paused',
   'status.processing': 'Processing…',
@@ -529,6 +530,8 @@ const en: Dict = {
   'err.changed': 'File changed on server',
   'err.ytdlp_failed': 'Video download failed',
   'err.tools_missing': 'Video tools are not installed',
+  'err.ffmpeg_missing': 'Could not install ffmpeg, which joins video and audio',
+  'err.merge_failed': 'Could not join video and audio',
   'err.checksum_mismatch': 'Checksum mismatch',
   'err.cancelled': 'Cancelled',
   'err.unknown': 'Unknown error',

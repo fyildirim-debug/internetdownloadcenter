@@ -207,6 +207,13 @@ fn background_updates(app: AppHandle, engine: Engine) {
             if s.media.auto_update_tools && engine.tools().auto_update(Duration::from_secs(7 * 86400)).await {
                 let _ = app.emit("idc://tools", engine.tools().status());
             }
+            // Haftalık güncelleme beklenmeden: ffmpeg yoksa ilk video indirmesine hazır olsun.
+            if s.media.auto_update_tools && engine.tools().ytdlp().is_some() && engine.tools().ffmpeg().is_none() {
+                if let Err(e) = engine.tools().need_ffmpeg().await {
+                    tracing::warn!("ffmpeg kurulamadı: {e}");
+                }
+                let _ = app.emit("idc://tools", engine.tools().status());
+            }
             if s.general.check_updates {
                 updates::auto(&app).await;
             }
@@ -364,6 +371,7 @@ pub fn run() {
             commands::save_settings,
             commands::media_probe,
             commands::tools_status,
+            commands::tools_progress,
             commands::tools_update,
             commands::browsers_status,
             commands::browsers_install,

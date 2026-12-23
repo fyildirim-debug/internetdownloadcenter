@@ -587,6 +587,8 @@ export async function invoke(cmd: string, args: Record<string, any> = {}): Promi
       emit('idc://changed', d.view);
       return id;
     }
+    case 'tools_progress':
+      return null;
     case 'tools_status':
       return tools;
     case 'tools_update':

@@ -85,6 +85,7 @@ export const api = {
   mediaProbe: (url: string, headers: [string, string][] | null = null) =>
     call<MediaProbe>('media_probe', { url, headers }),
   toolsStatus: () => call<ToolsStatus>('tools_status'),
+  toolsProgress: () => call<[string, number, number] | null>('tools_progress'),
   toolsUpdate: () => call<ToolsStatus>('tools_update'),
   browsersStatus: () => call<BrowserInfo[]>('browsers_status'),
   browsersInstall: (ids: string[] | null) => call<BrowserInfo[]>('browsers_install', { ids }),

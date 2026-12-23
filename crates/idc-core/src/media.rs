@@ -343,9 +343,38 @@ pub fn default_selector(settings: &Settings) -> (String, bool) {
     }
 }
 
+/// Görüntü, ses ve birleştirme parçalarının durduğu geçici klasör. İndirme klasöründe yalnız
+/// bitmiş dosya görünsün diye parçalar burada tutulur; aynı diskte olduğu için taşıma anlıktır.
+pub fn parts_dir(d: &Download) -> PathBuf {
+    Path::new(&d.save_dir).join(parts_dir_name(d))
+}
+
+fn parts_dir_name(d: &Download) -> String {
+    format!(".idc-{}", d.id)
+}
+
+/// Geçici klasörü oluşturur; Windows'ta gizli yapar (Linux'ta baştaki nokta yeterli).
+fn create_parts_dir(d: &Download) -> std::io::Result<()> {
+    let dir = parts_dir(d);
+    std::fs::create_dir_all(&dir)?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Storage::FileSystem::{SetFileAttributesW, FILE_ATTRIBUTE_HIDDEN};
+        let w: Vec<u16> = dir.as_os_str().encode_wide().chain(Some(0)).collect();
+        unsafe { SetFileAttributesW(w.as_ptr(), FILE_ATTRIBUTE_HIDDEN) };
+    }
+    Ok(())
+}
+
 /// yt-dlp ile indirme görevi. yt-dlp başarısız olursa kendini günceller ve bir kez yeniden dener.
 pub async fn run(inner: Arc<Inner>, active: Arc<Active>, d: Download) -> Outcome {
     match run_once(inner.clone(), active.clone(), d.clone()).await {
+        // İndirilmiş ffmpeg bozuk (ör. yarım kalmış): silip yeniden kur ve bir kez daha dene.
+        Outcome::Failed(msg) if msg.starts_with("ffmpeg_missing|") && !active.cancel.is_cancelled() && inner.tools.discard_ffmpeg() => {
+            inner.update(&d.id, |x| x.status = Status::Connecting);
+            run_once(inner, active, d).await
+        }
         Outcome::Failed(msg) if msg.starts_with("ytdlp_failed|") && !active.cancel.is_cancelled() && inner.tools.heal().await => {
             tracing::info!("{}: yt-dlp güncellendi, yeniden deneniyor", d.id);
             inner.update(&d.id, |x| x.status = Status::Connecting);
@@ -365,7 +394,23 @@ async fn run_once(inner: Arc<Inner>, active: Arc<Active>, d: Download) -> Outcom
         }
     }
     let Some(yt) = inner.tools.ytdlp() else { return Outcome::Failed(err_text("tools_missing", "yt-dlp")) };
+    // Görüntü ile sesi birleştirmek için gerekli; indirme başlamadan hazır olmalı.
+    if inner.tools.ffmpeg().is_none() {
+        let tools = inner.tools.clone();
+        // Ayrı görev: indirme durdurulursa araç kurulumu yarıda kesilmez.
+        let job = tokio::spawn(async move { tools.need_ffmpeg().await });
+        let r = tokio::select! {
+            _ = active.cancel.cancelled() => return Outcome::Paused,
+            r = job => r,
+        };
+        if let Err(e) = r.map_err(anyhow::Error::from).and_then(|r| r) {
+            return Outcome::Failed(err_text("ffmpeg_missing", e));
+        }
+    }
     let _ = std::fs::create_dir_all(&d.save_dir);
+    if let Err(e) = create_parts_dir(&d) {
+        return Outcome::Failed(err_text("write_failed", e));
+    }
 
     let mut req = d.request.clone();
     if req.url.is_empty() {
@@ -424,6 +469,7 @@ async fn run_once(inner: Arc<Inner>, active: Arc<Active>, d: Download) -> Outcom
         .arg("--print").arg("after_move:IDCFILE|%(filepath)s")
         .arg("--no-mtime")
         .arg("-P").arg(&d.save_dir)
+        .arg("-P").arg(format!("temp:{}", parts_dir_name(&d)))
         .arg("-o")
         .arg(if spec.title.is_some() { format!("{}.%(ext)s", stem.replace('%', "%%")) } else { "%(title).150B [%(id)s].%(ext)s".to_string() })
         .arg("--")
@@ -443,6 +489,9 @@ async fn run_once(inner: Arc<Inner>, active: Arc<Active>, d: Download) -> Outcom
     // Hata satırlarını topla.
     let errs = Arc::new(parking_lot::Mutex::new(Vec::<String>::new()));
     let errs2 = errs.clone();
+    // yt-dlp ffmpeg'i çalıştıramadı: iki yarım dosya indirmeden hemen dur.
+    let no_merge = tokio_util::sync::CancellationToken::new();
+    let no_merge2 = no_merge.clone();
     let inner2 = inner.clone();
     let id2 = id.clone();
     let err_task = tokio::spawn(async move {
@@ -451,6 +500,8 @@ async fn run_once(inner: Arc<Inner>, active: Arc<Active>, d: Download) -> Outcom
             let l = l.trim().to_string();
             if l.starts_with("ERROR") {
                 errs2.lock().push(l.trim_start_matches("ERROR: ").to_string());
+            } else if l.contains("formats won't be merged") {
+                no_merge2.cancel();
             } else if l.contains("[Merger]") || l.contains("[ExtractAudio]") || l.contains("[VideoConvertor]") {
                 inner2.update(&id2, |d| d.status = Status::Processing);
             }
@@ -466,6 +517,7 @@ async fn run_once(inner: Arc<Inner>, active: Arc<Active>, d: Download) -> Outcom
     let cancelled = loop {
         let line = tokio::select! {
             _ = cancel.cancelled() => break true,
+            _ = no_merge.cancelled() => break false,
             l = lines.next_line() => l,
         };
         let Ok(Some(line)) = line else { break false };
@@ -506,7 +558,7 @@ async fn run_once(inner: Arc<Inner>, active: Arc<Active>, d: Download) -> Outcom
         }
     };
 
-    if cancelled {
+    if cancelled || no_merge.is_cancelled() {
         if pid != 0 {
             kill_tree(pid);
         }
@@ -523,13 +575,21 @@ async fn run_once(inner: Arc<Inner>, active: Arc<Active>, d: Download) -> Outcom
         inner.update(&id, |d| d.downloaded = r);
         return Outcome::Paused;
     }
+    if no_merge.is_cancelled() {
+        return Outcome::Failed(err_text("ffmpeg_missing", ""));
+    }
     let ok = status.map(|s| s.success()).unwrap_or(false);
     if !ok || final_path.is_none() {
         let msg = errs.lock().last().cloned().unwrap_or_else(|| "yt-dlp".into());
         return Outcome::Failed(err_text("ytdlp_failed", msg));
     }
     let path = final_path.unwrap();
-    let size = std::fs::metadata(&path).map(|m| m.len()).ok();
+    // yt-dlp "bitti" dese de dosya gerçekten yerinde değilse indirme tamamlanmış sayılmaz.
+    let size = std::fs::metadata(&path).map(|m| m.len()).ok().filter(|n| *n > 0);
+    if size.is_none() {
+        return Outcome::Failed(err_text("merge_failed", ""));
+    }
+    let _ = std::fs::remove_dir_all(parts_dir(&d));
     let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     let dir = path.parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
     crate::engine::mark_origin_pub(&path, &source, d.request.referer.as_deref());
@@ -560,6 +620,8 @@ pub fn cleanup_parts(d: &Download) {
     if !d.is_media() || d.status == Status::Completed {
         return;
     }
+    let _ = std::fs::remove_dir_all(parts_dir(d));
+    // 1.0.6 ve öncesi parçaları doğrudan indirme klasörüne yazıyordu.
     let stem = media_stem(&d.file_name);
     let Ok(rd) = std::fs::read_dir(Path::new(&d.save_dir)) else { return };
     for e in rd.flatten() {
