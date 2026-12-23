@@ -146,6 +146,13 @@ pub fn open_with(st: State<AppState>, id: String) -> R<()> {
     }
 }
 
+/// İnen dosyayı fareyle dışarı sürüklemeyi başlatır; bırakılınca döner.
+#[tauri::command]
+pub async fn drag_file(app: AppHandle, window: tauri::WebviewWindow, st: State<'_, AppState>, id: String) -> R<bool> {
+    let engine = st.engine.clone();
+    crate::dragout::drag(&app, window, engine, id).await
+}
+
 #[tauri::command]
 pub fn open_folder(st: State<AppState>, id: String) -> R<()> {
     let d = st.engine.get(&id).ok_or("not_found")?;

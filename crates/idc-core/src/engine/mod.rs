@@ -673,6 +673,15 @@ impl Engine {
         }
     }
 
+    /// Biten dosya program dışında taşındı (ör. pencereden masaüstüne sürüklendi): kaydı yeni yerine çevirir.
+    pub fn relocate(&self, id: &str, path: &Path) {
+        let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else { return };
+        self.inner.update(id, |d| {
+            d.save_dir = dir.to_string_lossy().into();
+            d.file_name = name.to_string_lossy().into();
+        });
+    }
+
     pub fn set_silent(&self, id: &str, silent: bool) {
         self.inner.update(id, |d| d.silent = silent);
     }

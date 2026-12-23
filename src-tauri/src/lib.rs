@@ -3,6 +3,7 @@
 mod api;
 mod clipboard;
 mod commands;
+mod dragout;
 mod flows;
 mod grabber;
 mod integration;
@@ -366,6 +367,7 @@ pub fn run() {
             commands::update_download,
             commands::open_file,
             commands::open_with,
+            commands::drag_file,
             commands::open_folder,
             commands::get_settings,
             commands::save_settings,

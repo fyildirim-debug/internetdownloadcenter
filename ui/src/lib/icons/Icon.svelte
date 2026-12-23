@@ -88,6 +88,8 @@
   {:else if name === 'refresh'}
     <path d="M13 8a5 5 0 11-1.5-3.5" fill="none" stroke="#2c9a1e" stroke-width="1.8" />
     <path d="M12.5 1.5v4h-4" fill="none" stroke="#2c9a1e" stroke-width="1.8" />
+  {:else if name === 'move'}
+    <path d="M8 1v14M1 8h14M8 1L5.8 3.4M8 1l2.2 2.4M8 15l-2.2-2.4M8 15l2.2-2.4M1 8l2.4-2.2M1 8l2.4 2.2M15 8l-2.4-2.2M15 8l-2.4 2.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
   {:else if name === 'copy'}
     <rect x="5" y="5" width="9" height="9" rx="1" fill="#fff" stroke="#5a6676" />
     <rect x="2" y="2" width="9" height="9" rx="1" fill="#e9eef5" stroke="#5a6676" />

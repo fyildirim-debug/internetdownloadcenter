@@ -30,7 +30,10 @@ alır, üstüne yeni özellikler ekler. Kodun tamamı özgündür; IDM'den kod, 
   YouTube, Vimeo, X, Instagram, TikTok, Twitch, Dailymotion ve yt-dlp'nin desteklediği 1000'den
   fazla sitede çözünürlük, FPS, HDR, kodek ve boyuta göre kalite seçilebilir. Yalnız ses (M4A, MP3,
   Opus) ve altyazı da indirilebilir. HLS (`.m3u8`) ve DASH (`.mpd`) akışları ağdan yakalanır. yt-dlp,
-  ffmpeg ve deno ilk ihtiyaçta otomatik kurulur, yt-dlp haftada bir güncellenir.
+  ffmpeg ve deno ilk ihtiyaçta otomatik kurulur, yt-dlp haftada bir güncellenir. Görüntü ve ses
+  parçaları gizli bir geçici klasörde birleşir; indirme klasöründe yalnız bitmiş video görünür.
+- **Sürükleyip taşıma:** "İndirme tamamlandı" penceresindeki dosya simgesi tutulup masaüstüne, bir
+  klasöre ya da başka bir programa bırakılabilir. Dosya taşınınca listedeki kayıt da yeni yeri gösterir.
 - **Varsayılan indirici:** Eklenti açıkken tarayıcıda başlayan indirmeler IDC'ye geçer.
   - `Alt` + tıklama indirmeyi tarayıcıya bırakır. Hangi tuşun bırakıp hangisinin zorla IDC'ye
     vereceği ayarlanabilir.
@@ -130,7 +133,7 @@ ekler:
 |---|---|
 | yt-dlp | Kurulum paketinde gelir. Haftada bir kendiliğinden güncellenir; uygulama tepside haftalarca açık kalsa da 6 saatte bir denetlenir. Bir site yt-dlp'yi bozarsa (ör. YouTube değişikliği) son 6 saatte güncellenmediyse hemen güncellenir ve işlem yeniden denenir. Yeni sürüm veri klasörüne iner ve paketle gelenden önceliklidir |
 | deno | İlk ihtiyaçta iner, ayda bir yenilenir |
-| ffmpeg | İlk ihtiyaçta iner (Linux'ta sistemdeki kullanılır); düzenli güncellenmez, gerekmez |
+| ffmpeg | Görüntüyle sesi birleştirir. Yoksa program açılınca arka planda, yetişmezse ilk videodan önce iner (~200 MB, ilerleme penceresinde görünür; Linux'ta sistemdeki kullanılır). Düzenli güncellenmez, gerekmez |
 | Chrome/Edge eklentisi | Program güncellenince eklenti klasörü yenilenir; eklenti diskteki yeni sürümü görünce kendini yeniden yükler |
 | Firefox/Zen eklentisi | `.xpi` tarayıcının içine kopyalandığı için yeni sürüm elle kurulur (imzalı dağıtımda tarayıcı kendisi günceller) |
 | Programın kendisi | 6 saatte bir GitHub Sürümler sayfası denetlenir. Yeni sürüm varsa indirilir, GitHub'ın verdiği SHA-256 ile doğrulanır ve hiçbir indirme sürmüyorken kendiliğinden kurulur; program yeniden açılır ve kurulum anında süren indirmeler kaldığı yerden sürer. Windows kurulumu, taşınabilir zip ve AppImage sessiz güncellenir; deb/rpm'de yönetici parolası istendiği için kurulum tepsi menüsündeki "Güncellemeyi kur" ile başlar. Seçenekler > Genel'den kapatılabilir; Yardım > "Güncellemeleri denetle" ile elle de denetlenir |

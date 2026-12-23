@@ -538,6 +538,9 @@ export async function invoke(cmd: string, args: Record<string, any> = {}): Promi
       }
       return;
     }
+    case 'drag_file':
+      console.info('[mock]', cmd, args.id);
+      return false;
     case 'open_file':
     case 'open_with':
     case 'open_folder':

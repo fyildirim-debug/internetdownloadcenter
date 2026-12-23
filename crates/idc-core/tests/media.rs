@@ -2,9 +2,7 @@
 //!
 //! `IDC_TEST_YTDLP` gerçek yt-dlp yolunu, `IDC_TEST_MEDIA` yerel bir DASH adresini gösterirse
 //! `real_ytdlp_merges` aynı yolu gerçek araçlarla dener.
-#![cfg(unix)]
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -15,6 +13,7 @@ use idc_core::Engine;
 /// Gerçek yt-dlp gibi davranır: parçaları geçici klasöre yazar, sonucu ana klasöre koyar.
 /// Adres `yok` içeriyorsa sonuç dosyası olmadan "bitti" der; `ffmpegsiz` içeriyorsa ffmpeg
 /// bulunamadığındaki gerçek uyarıyı yazar.
+#[cfg(unix)]
 const FAKE: &str = r#"#!/bin/sh
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -37,7 +36,9 @@ esac
 echo "IDCFILE|$home/$f"
 "#;
 
+#[cfg(unix)]
 fn script(p: &Path, body: &str) {
+    use std::os::unix::fs::PermissionsExt;
     std::fs::write(p, body).unwrap();
     std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
@@ -51,7 +52,12 @@ fn tools() -> &'static PathBuf {
         let t = root.join("tools");
         std::fs::create_dir_all(&t).unwrap();
         match std::env::var("IDC_TEST_YTDLP") {
-            Ok(real) => std::os::unix::fs::symlink(real, t.join("yt-dlp")).unwrap(),
+            Ok(real) => {
+                std::fs::copy(&real, t.join(Path::new(&real).file_name().unwrap())).unwrap();
+            }
+            #[cfg(not(unix))]
+            Err(_) => {}
+            #[cfg(unix)]
             Err(_) => {
                 script(&t.join("yt-dlp"), FAKE);
                 // Sistemdeki ffmpeg gibi PATH'te: IDC'nin silip yeniden indireceği kopya değil.
@@ -65,7 +71,7 @@ fn tools() -> &'static PathBuf {
     })
 }
 
-async fn download(url: &str) -> (tempfile::TempDir, Download) {
+async fn download(url: &str, secs: u64) -> (tempfile::TempDir, Download) {
     tools();
     let dir = tempfile::tempdir().unwrap();
     let engine = Engine::new(dir.path().join("cfg"));
@@ -80,7 +86,7 @@ async fn download(url: &str) -> (tempfile::TempDir, Download) {
             ..Default::default()
         })
         .unwrap();
-    for _ in 0..300 {
+    for _ in 0..secs * 10 {
         let d = engine.get(&id).unwrap();
         if matches!(d.status, Status::Completed | Status::Error) {
             return (dir, d);
@@ -96,8 +102,9 @@ fn listing(dir: &tempfile::TempDir) -> Vec<String> {
     v
 }
 
+/// Sahte araçlar kabuk betiğidir; Windows'ta yalnız gerçek araçlarla deneme çalışır.
 fn fake() -> bool {
-    std::env::var("IDC_TEST_YTDLP").is_err()
+    cfg!(unix) && std::env::var("IDC_TEST_YTDLP").is_err()
 }
 
 #[tokio::test]
@@ -105,7 +112,7 @@ async fn only_the_finished_video_is_left() {
     if !fake() {
         return;
     }
-    let (dir, d) = download("https://ornek.test/video").await;
+    let (dir, d) = download("https://ornek.test/video", 30).await;
     assert_eq!(d.status, Status::Completed, "{:?}", d.error);
     assert_eq!(listing(&dir), ["Video by test.mp4"]);
     assert_eq!(std::fs::read(d.target_path()).unwrap(), b"goruntuses");
@@ -117,7 +124,7 @@ async fn missing_result_is_an_error_not_an_empty_file() {
     if !fake() {
         return;
     }
-    let (dir, d) = download("https://ornek.test/yok").await;
+    let (dir, d) = download("https://ornek.test/yok", 30).await;
     assert_eq!(d.status, Status::Error);
     assert!(d.error.unwrap().starts_with("merge_failed|"));
     assert!(listing(&dir).is_empty());
@@ -130,7 +137,7 @@ async fn unmergeable_download_stops_early() {
     }
     let url = "https://ornek.test/ffmpegsiz";
     let t = std::time::Instant::now();
-    let (dir, d) = download(url).await;
+    let (dir, d) = download(url, 30).await;
     assert_eq!(d.status, Status::Error);
     assert!(d.error.unwrap().starts_with("ffmpeg_missing|"));
     assert!(t.elapsed() < Duration::from_secs(25));
@@ -140,12 +147,15 @@ async fn unmergeable_download_stops_early() {
 #[tokio::test]
 async fn real_ytdlp_merges() {
     let Ok(url) = std::env::var("IDC_TEST_MEDIA") else { return };
-    let (dir, d) = download(&url).await;
+    // ffmpeg yoksa önce o iner (~200 MB).
+    let (dir, d) = download(&url, 600).await;
     assert_eq!(d.status, Status::Completed, "{:?}", d.error);
     assert_eq!(listing(&dir), ["Video by test.mp4"]);
     assert!(!idc_core::media::parts_dir(&d).exists());
     println!("{} bayt: {}", d.size.unwrap(), d.target_path().display());
-    let out = std::process::Command::new("ffprobe").args(["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0"]).arg(d.target_path()).output().unwrap();
+    let probe = tools().join(if cfg!(windows) { "ffprobe.exe" } else { "ffprobe" });
+    let probe = if probe.is_file() { probe } else { "ffprobe".into() };
+    let out = std::process::Command::new(probe).args(["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0"]).arg(d.target_path()).output().unwrap();
     let s = String::from_utf8_lossy(&out.stdout).to_string();
     assert!(s.contains("video") && s.contains("audio"), "{s}");
 }

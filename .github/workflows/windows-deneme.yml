@@ -1,0 +1,77 @@
+name: Windows denemesi
+
+# Gerçek Windows'ta uçtan uca denemeler: dosyayı Gezgin'e sürükleme ve ffmpeg'siz bilgisayarda
+# video birleştirme. Yavaş olduğu için yalnız ilgili dosyalar değişince ya da elle çalışır.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - src-tauri/src/dragout.rs
+      - crates/idc-core/src/media.rs
+      - crates/idc-core/src/tools.rs
+      - ui/src/windows/Complete.svelte
+      - tests/e2e/windows-drag.ps1
+      - tests/fixtures/dash/**
+      - .github/workflows/windows-deneme.yml
+
+concurrency:
+  group: windows-deneme-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  video:
+    name: Video birleştirme (ffmpeg'siz)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: video
+      - name: Dene
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/arac"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/arac/yt-dlp.exe" https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe
+          if command -v ffmpeg; then echo "::error::makinede ffmpeg var, deneme anlamsız"; exit 1; fi
+          python -m http.server 8765 --bind 127.0.0.1 -d tests/fixtures/dash >/dev/null 2>&1 &
+          IDC_TEST_YTDLP="$(cygpath -w "$RUNNER_TEMP/arac/yt-dlp.exe")" IDC_TEST_MEDIA=http://127.0.0.1:8765/video.mpd \
+            cargo test -p idc-core --test media real -- --nocapture
+
+  surukleme:
+    name: Gezgin'e sürükleme
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: surukleme
+      - name: Derle
+        shell: bash
+        run: |
+          (cd ui && npm ci && npm run build)
+          node extension/build.mjs
+          scripts/sidecar.sh debug
+          cargo build -p internet-download-center --features custom-protocol
+      - name: Sürükle
+        shell: powershell
+        run: ./tests/e2e/windows-drag.ps1 -App "$pwd\target\debug\internet-download-center.exe" -Work C:\idc-test
+      - name: Ekran görüntüleri
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surukleme-ekranlari
+          path: |
+            C:/idc-test/*.png
+            C:/idc-test/app.log

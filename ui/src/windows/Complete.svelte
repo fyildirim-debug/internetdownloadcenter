@@ -2,17 +2,46 @@
   // "İndirme tamamlandı" penceresi.
   import { onMount } from 'svelte';
   import FileIcon from '../lib/icons/FileIcon.svelte';
-  import { api, autoFit, closeWindow, hashParams, setTitle } from '../lib/api';
+  import Icon from '../lib/icons/Icon.svelte';
+  import { api, autoFit, closeWindow, EV, hashParams, on, setTitle } from '../lib/api';
   import { t } from '../lib/i18n/index.svelte';
-  import { formatEta, formatSize, formatSpeed, joinPath } from '../lib/format';
+  import { formatError, formatEta, formatSize, formatSpeed, joinPath } from '../lib/format';
   import { app, playDoneSound, saveSettings } from '../lib/state.svelte';
   import type { DownloadDetail, Settings } from '../lib/types';
 
   const id = hashParams().get('id') ?? '';
   let d = $state<DownloadDetail | null>(null);
   let dontShow = $state(false);
+  /** Dosya sürüklenip bırakıldı: yeni yeri biliniyor (`moved`) ya da bilinmiyor (`gone`). */
+  let place = $state<'' | 'moved' | 'gone'>('');
+  let dragging = $state(false);
+  let dragError = $state('');
 
   onMount(() => autoFit(480, 180));
+
+  onMount(() => {
+    const off = on<{ id: string; path: string | null }>(EV.moved, async (m) => {
+      if (m.id !== id) return;
+      place = m.path ? 'moved' : 'gone';
+      if (m.path) d = await api.getDownload(id).catch(() => d);
+    });
+    return () => void off.then((f) => f());
+  });
+
+  // Tarayıcının kendi sürüklemesi yerine işletim sisteminin dosya sürüklemesi başlatılır.
+  async function drag(e: DragEvent) {
+    e.preventDefault();
+    if (dragging || place === 'gone') return;
+    dragging = true;
+    dragError = '';
+    try {
+      await api.dragFile(id);
+    } catch (err) {
+      dragError = formatError(String(err));
+    } finally {
+      dragging = false;
+    }
+  }
 
   onMount(async () => {
     setTitle(t('complete.title'));
@@ -45,10 +74,15 @@
 
 <div class="window cw">
   <div class="head">
-    <FileIcon name={d?.fileName ?? ''} size={48} media={d?.kind === 'media'} />
+    <div class="handle" class:dragging class:off={place === 'gone'} draggable={place !== 'gone'} ondragstart={drag} title={t('complete.dragHint')} role="img" aria-label={t('complete.dragHint')}>
+      <FileIcon name={d?.fileName ?? ''} size={48} media={d?.kind === 'media'} />
+      <span class="cue"><Icon name="move" size={11} />{t('complete.drag')}</span>
+    </div>
     <div class="grow">
-      <div class="title">{t('complete.heading')}</div>
+      <div class="title">{t(place === 'moved' ? 'complete.moved' : 'complete.heading')}</div>
       <div class="fname ellipsis" title={d?.fileName}>{d?.fileName ?? ''}</div>
+      {#if place === 'gone'}<div class="bad">{t('complete.movedAway')}</div>{/if}
+      {#if dragError}<div class="bad">{dragError}</div>{/if}
     </div>
   </div>
   {#if d}
@@ -67,8 +101,8 @@
   <div class="grow"></div>
   <label class="check"><input type="checkbox" bind:checked={dontShow} />{t('complete.dontShow')}</label>
   <div class="buttons">
-    <button class="primary" onclick={() => act(api.openFile)}>{t('menu.open')}</button>
-    <button onclick={() => act(api.openWith)}>{t('menu.openWith')}</button>
+    <button class="primary" disabled={place === 'gone'} onclick={() => act(api.openFile)}>{t('menu.open')}</button>
+    <button disabled={place === 'gone'} onclick={() => act(api.openWith)}>{t('menu.openWith')}</button>
     <button onclick={() => act(api.openFolder)}>{t('menu.openFolder')}</button>
     <button onclick={close}>{t('common.close')}</button>
   </div>
@@ -79,6 +113,39 @@
     display: flex;
     gap: 12px;
     align-items: center;
+  }
+  .handle {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 6px 8px 4px;
+    border: 1px dashed var(--border);
+    border-radius: 4px;
+    background: var(--panel);
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-user-drag: element;
+  }
+  .handle:hover {
+    border-color: var(--link);
+    background: var(--btn-hover);
+  }
+  .handle.dragging {
+    cursor: grabbing;
+    opacity: 0.55;
+  }
+  .handle.off {
+    cursor: default;
+    opacity: 0.4;
+  }
+  .cue {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--text-dim);
   }
   .grow {
     flex: 1;

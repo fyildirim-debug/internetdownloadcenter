@@ -2087,7 +2087,7 @@ dependencies = [
 
 [[package]]
 name = "idc-core"
-version = "1.0.6"
+version = "1.0.8"
 dependencies = [
  "anyhow",
  "bytes",
@@ -2129,7 +2129,7 @@ dependencies = [
 
 [[package]]
 name = "idc-host"
-version = "1.0.6"
+version = "1.0.8"
 dependencies = [
  "dirs 6.0.0",
  "libc",
@@ -2212,7 +2212,7 @@ dependencies = [
 
 [[package]]
 name = "internet-download-center"
-version = "1.0.6"
+version = "1.0.8"
 dependencies = [
  "anyhow",
  "arboard",
@@ -2220,6 +2220,7 @@ dependencies = [
  "chrono",
  "dirs 6.0.0",
  "futures-util",
+ "gtk",
  "hex",
  "idc-core",
  "libc",
@@ -2245,6 +2246,8 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "url",
+ "windows",
+ "windows-core",
  "winreg 0.55.0",
 ]
 

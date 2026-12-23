@@ -53,6 +53,7 @@ export const EV = {
   progress: 'idc://progress',
   changed: 'idc://changed',
   removed: 'idc://removed',
+  moved: 'idc://moved',
   settings: 'idc://settings',
   pending: 'idc://pending',
   pendingMedia: 'idc://pending-media',
@@ -79,6 +80,8 @@ export const api = {
   updateDownload: (id: string, patch: DownloadPatch) => call<void>('update_download', { id, patch }),
   openFile: (id: string) => call<void>('open_file', { id }),
   openWith: (id: string) => call<void>('open_with', { id }),
+  /** Dosyayı fareyle dışarı sürüklemeyi başlatır; bir yere bırakıldıysa `true`. */
+  dragFile: (id: string) => call<boolean>('drag_file', { id }),
   openFolder: (id: string) => call<void>('open_folder', { id }),
   getSettings: () => call<Settings>('get_settings'),
   saveSettings: (settings: Settings) => call<Settings>('save_settings', { settings }),

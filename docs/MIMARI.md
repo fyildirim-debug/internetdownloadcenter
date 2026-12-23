@@ -83,6 +83,16 @@ Birçok site indirme yöneticilerini engeller. IDC şu sırayla dener:
   (M4A/MP3) seçeneği vardır. Bağlantı sayısı `-N` ile parça sayısına eşlenir.
 * Araç yöneticisi `yt-dlp`, `ffmpeg` ve `deno`'yu (YouTube imza çözümü için) ilk ihtiyaçta indirir
   ve günceller. Linux'ta sistemde varsa sistemdekini kullanır.
+* ffmpeg hazır olmadan video indirmesi başlamaz: ffmpeg'siz yt-dlp görüntüyle sesi birleştirmez ama
+  çıkış kodu yine 0 olur. Parçalar `<klasör>/.idc-<kimlik>/` içinde durur; sonuç dosyası yoksa ya da
+  boşsa indirme hata sayılır.
+
+### Dosyayı dışarı sürükleme
+
+`src-tauri/src/dragout.rs` işletim sisteminin dosya sürüklemesini başlatır (Linux: GTK
+`text/uri-list`, Windows: kabuğun veri nesnesiyle `SHDoDragDrop`). Taşımayı bırakılan yer yapar.
+Dosya yerinden ayrılınca yeni yolu bulunur (Linux: açık dosyanın `/proc/self/fd` bağı, Windows: NTFS
+dosya kimliği) ve kayıt güncellenir. Başka diske taşınan dosyanın yeni yolu bilinemez; pencere bunu söyler.
 
 ## Tauri komutları (arayüz → çekirdek)
 
