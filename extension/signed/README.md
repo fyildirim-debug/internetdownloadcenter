@@ -1,7 +1,9 @@
 # İmzalı Firefox / Zen eklentisi
 
-`idc-firefox-1.0.2.xpi` Mozilla tarafından listelenmeyen (kendi dağıtımımız) kanalda imzalanmıştır.
+Buradaki `idc-firefox-<sürüm>.xpi` dosyaları Mozilla tarafından listelenmeyen (kendi dağıtımımız)
+kanalda imzalanmıştır. En yeni sürümü kullanın.
 Firefox, Zen, LibreWolf ve Floorp'ta ayar değiştirmeden kurulur: dosyayı tarayıcıya sürükleyip bırakın.
 
-Sonraki sürümlerde imzalı `.xpi` GitHub Sürümler sayfasında yayımlanır ve kurulu eklenti
-`updates.json` üzerinden kendiliğinden güncellenir.
+Sürüm iş akışı, yayımlanan sürümün imzalı paketi burada varsa onu GitHub Sürümler sayfasına
+`idc-firefox.xpi` olarak koyar, uygulamanın içine gömer ve `updates.json` üretir; kurulu imzalı
+eklenti buradan kendiliğinden güncellenir.

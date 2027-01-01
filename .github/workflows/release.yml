@@ -20,6 +20,8 @@ permissions:
 env:
   # Etiketle tetiklenince etiket adı, elle tetiklenince girilen etiket.
   RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+  # extension/signed altında bu sürümün imzalı paketi varsa pakete o girer.
+  IDC_USE_SIGNED: "1"
 
 jobs:
   linux:
@@ -47,9 +49,12 @@ jobs:
         run: scripts/fetch-tools.sh linux
       - name: Derle (deb, rpm, AppImage)
         run: npx -y @tauri-apps/cli@2 build --bundles deb,rpm,appimage
-      - name: Firefox eklentisini imzala (isteğe bağlı)
-        if: env.AMO_JWT_ISSUER != ''
+      - name: İmzalı Firefox eklentisi
         run: |
+          # Depoda hazır imzalı paket varsa o kullanılır (Mozilla aynı sürümü iki kez imzalamaz).
+          READY=extension/signed/idc-firefox-${RELEASE_TAG#v}.xpi
+          if [ -f "$READY" ]; then cp "$READY" extension/build/idc-firefox-signed.xpi; exit 0; fi
+          if [ -z "$AMO_JWT_ISSUER" ]; then echo "::warning::İmzalı Firefox paketi yok; imzasız .xpi yayımlanacak"; exit 0; fi
           # Listelenmeyen (kendi dağıtımımız) kanal: Mozilla otomatik imzalar, mağazada görünmez.
           npx -y web-ext@8 sign --channel unlisted --source-dir extension/build/firefox \
             --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" \
@@ -69,7 +74,6 @@ jobs:
           if [ -f extension/build/idc-firefox-signed.xpi ]; then
             # İmzalı paket asıl dosya olur; Firefox/Zen güncellemeleri updates.json'dan bulur.
             cp extension/build/idc-firefox-signed.xpi out/idc-firefox.xpi
-            cp extension/build/idc-firefox.xpi out/idc-firefox-unsigned.xpi
             printf '{"addons":{"idc@furkanyildirim.com":{"updates":[{"version":"%s","update_link":"https://github.com/%s/releases/download/%s/idc-firefox.xpi"}]}}}\n' \
               "$VER" "$GITHUB_REPOSITORY" "$RELEASE_TAG" > out/updates.json
           else

@@ -211,6 +211,13 @@ const chromium = buildTarget('chromium', chromiumManifest());
 const firefox = buildTarget('firefox', firefoxManifest());
 writeZip(chromium, path.join(OUT, 'idc-chromium.zip'));
 writeZip(firefox, path.join(OUT, 'idc-firefox.xpi'));
+// Sürüm derlemesinde bu sürümün Mozilla imzalı paketi varsa o kullanılır: uygulamanın içinden
+// kurulan eklenti de imzalı olur. Geliştirirken kullanılmaz, yoksa koddaki değişiklik görünmez.
+const signed = path.join(ROOT, 'signed', `idc-firefox-${VERSION}.xpi`);
+if (process.env.IDC_USE_SIGNED && fs.existsSync(signed)) {
+  fs.copyFileSync(signed, path.join(OUT, 'idc-firefox.xpi'));
+  console.log('  imzalı Firefox paketi kullanıldı: ' + path.relative(process.cwd(), signed));
+}
 console.log(`IDC eklentisi ${VERSION} derlendi:`);
 console.log('  ' + path.relative(process.cwd(), chromium) + '  (kimlik ' + IDS.chromium + ')');
 console.log('  ' + path.relative(process.cwd(), firefox) + '  (kimlik ' + IDS.gecko + ')');
