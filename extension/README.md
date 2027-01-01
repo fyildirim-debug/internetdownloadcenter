@@ -36,8 +36,7 @@ Firefox kimliği `idc@furkanyildirim.com`'dur (`allowed_extensions`).
   tarayıcının gerçekten gönderdiği başlıklar (`webRequest.onSendHeaders`) uygulamaya gönderilir →
   kabul edilirse tarayıcı indirmesi iptal edilip listeden silinir, reddedilirse kaldığı yerden sürer.
 * Firefox'ta ek olarak `webRequest.onHeadersReceived` (blocking) yolu indirmeyi hiç başlamadan alır;
-  uygulama reddederse dosya tarayıcıyla yeniden indirilir. Uygulama son 2 dakikada cevap vermediyse bu yol
-  kullanılmaz.
+  uygulama reddederse dosya tarayıcıyla yeniden indirilir.
 * POST ile başlayan indirmeler, `blob:`/`data:`/`file:` adresleri ve atlama tuşu (varsayılan Alt) basılıyken
   tıklananlar tarayıcıda kalır. Zorlama tuşu ya da sağ tık menüsü kuralları atlar.
 * `downloads.onDeterminingFilename` cevabı, IDC karar verene kadar bekletilir: Chrome kaydetme
