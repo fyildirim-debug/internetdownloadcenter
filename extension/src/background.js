@@ -15,6 +15,8 @@ const KEY_WINDOW_MS = 3000;
 const LOG_TTL_MS = 2 * 60 * 1000;
 const LOG_MAX = 300;
 const PENDING_MAX_AGE_MS = 30000;
+// Chrome, dosya adı sorusuna 15 sn içinde cevap gelmezse kendi kaydetme penceresini açar.
+const FILENAME_HOLD_MS = 13000;
 
 // ---------------------------------------------------------------- durum
 
@@ -40,6 +42,8 @@ const session = {
 const reqLog = new Map(); // url -> { reqHeaders, resHeaders, method, tabId, statusCode, t, postData }
 const reqIdUrl = new Map(); // requestId -> ilk url (yönlendirme zinciri için)
 const filenameById = new Map(); // Chromium onDeterminingFilename'den gelen adlar
+const decisionById = new Map(); // indirme kimliği -> handleCreated sözü (karar verilince biter)
+const undecided = new Map(); // kimlik -> tarayıcıdaki indirmeyi şimdi iptal eden işlev
 
 let saveTimer = null;
 function persistSession() {
@@ -505,16 +509,40 @@ api.tabs.onRemoved.addListener((tabId) => {
 // ---------------------------------------------------------------- indirme yakalama (downloads API)
 
 if (!IS_FIREFOX && api.downloads.onDeterminingFilename) {
-  // Chrome bütün dinleyicilerin suggest() çağırmasını bekler; hemen varsayılanla devam ediyoruz.
+  // Chrome, suggest() çağrılmadan kaydetme penceresini ("her dosyanın yerini sor" ayarı) açmaz.
+  // Bu yüzden cevap, indirmeyi IDC'nin alıp almadığı belli olana kadar bekletilir; IDC alırsa
+  // indirme iptal edilmiş olur ve pencere hiç açılmaz.
   api.downloads.onDeterminingFilename.addListener((item, suggest) => {
     if (item && item.filename) filenameById.set(item.id, item.filename);
     if (filenameById.size > 200) filenameById.delete(filenameById.keys().next().value);
-    suggest();
+    holdFilename(item.id).then(
+      (wanted) => wanted && suggest(),
+      () => suggest()
+    );
+    return true;
   });
 }
 
+/** Karar verilene kadar bekler; tarayıcı indirmeye devam edecekse `true`. */
+async function holdFilename(id) {
+  const deadline = Date.now() + FILENAME_HOLD_MS;
+  // onCreated normalde önce gelir; servis çalışanı yeni uyandıysa sıra değişebilir.
+  for (let i = 0; i < 20 && !decisionById.has(id); i++) await sleep(50);
+  const decision = decisionById.get(id);
+  if (!decision) return true;
+  const decided = await Promise.race([decision.then(() => true), sleep(deadline - Date.now()).then(() => false)]);
+  if (!decided && undecided.has(id)) await undecided.get(id)();
+  const now = await currentItem(id);
+  return !!now && now.state === 'in_progress';
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
+
 api.downloads.onCreated.addListener((item) => {
-  handleCreated(item).catch((e) => console.warn('IDC onCreated', e));
+  const decision = handleCreated(item).catch((e) => console.warn('IDC onCreated', e));
+  if (!item) return;
+  decisionById.set(item.id, decision);
+  decision.then(() => setTimeout(() => decisionById.delete(item.id), 30000));
 });
 
 async function waitForFilename(id) {
@@ -577,6 +605,17 @@ async function handleCreated(item) {
   session.pending[item.id] = Date.now();
   persistSession();
 
+  // IDC süresinde cevap vermezse (ör. program yeni açılıyor) tarayıcıdaki indirme beklemeden
+  // iptal edilir ki penceresi açılmasın; IDC sonradan almazsa dosya tarayıcıyla yeniden indirilir.
+  // Form gönderimi yeniden istenemeyeceği için o indirmeler tarayıcıda bekletilir.
+  let detached = false;
+  if (method === 'GET') {
+    undecided.set(item.id, async () => {
+      detached = true;
+      await discardBrowserDownload(item.id);
+    });
+  }
+
   let res = null;
   try {
     const capture = await buildCapture({
@@ -595,27 +634,52 @@ async function handleCreated(item) {
     res = null;
   }
 
+  undecided.delete(item.id);
   delete session.pending[item.id];
   persistSession();
   if (res && res.type === 'accepted') {
-    try {
-      await api.downloads.cancel(item.id);
-    } catch (_) {
-      /* zaten bitmiş olabilir */
-    }
-    try {
-      await api.downloads.erase({ id: item.id });
-    } catch (_) {
-      /* yok say */
-    }
+    if (!detached) await discardBrowserDownload(item.id);
   } else {
-    try {
-      await api.downloads.resume(item.id);
-    } catch (_) {
-      /* yok say */
+    if (detached) {
+      markPassthrough(url, 60000);
+      markPassthrough(finalUrl, 60000);
+      await browserDownload(url, fileName);
+    } else {
+      try {
+        await api.downloads.resume(item.id);
+      } catch (_) {
+        /* yok say */
+      }
     }
     if (res && res.type === 'rejected' && res.reason === 'blocked') {
       notify(t('extName'), t('blockedFallback'));
+    }
+  }
+}
+
+/** Tarayıcının indirmesini iptal eder ve listesinden siler. */
+async function discardBrowserDownload(id) {
+  try {
+    await api.downloads.cancel(id);
+  } catch (_) {
+    /* zaten bitmiş olabilir */
+  }
+  try {
+    await api.downloads.erase({ id });
+  } catch (_) {
+    /* yok say */
+  }
+}
+
+/** Dosyayı oturum çerezleriyle tarayıcının kendisine indirtir. */
+async function browserDownload(url, fileName) {
+  try {
+    await api.downloads.download({ url, filename: fileName || undefined, conflictAction: 'uniquify' });
+  } catch (_) {
+    try {
+      await api.downloads.download({ url });
+    } catch (_) {
+      /* yok say */
     }
   }
 }
@@ -648,10 +712,9 @@ if (IS_FIREFOX) {
 }
 
 function firefoxIntercept(d) {
-  // Karar önbellekteki ayarlardan beklemeden verilir; uygulama yakın zamanda cevap vermediyse
-  // bu yol kullanılmaz, downloads.onCreated yolu devreye girer.
+  // Karar önbellekteki ayarlardan verilir. downloads.onCreated yolu Firefox'ta yedektir: o sırada
+  // tarayıcının kendi kaydetme penceresi çoktan açılmış olur.
   if (!state.config || !captureActive()) return {};
-  if (Date.now() - state.lastHelloOk > APP_FRESH_MS) return {};
   if (d.statusCode < 200 || d.statusCode >= 300) return {};
   if (d.method && d.method !== 'GET') return {};
   if (isPassthrough(d.url)) return {};
@@ -675,10 +738,16 @@ function firefoxIntercept(d) {
     if (decision.why === 'bypass') markPassthrough(d.url, 30000);
     return {};
   }
-  // İstek iptal edilir; uygulama reddederse dosya tarayıcıyla yeniden indirilir.
-  markPassthrough(d.url, 60000);
-  handOffAfterCancel(d, fileName, ct, size, keys.force);
-  return { cancel: true };
+  const take = () => {
+    // İstek iptal edilir; uygulama reddederse dosya tarayıcıyla yeniden indirilir.
+    markPassthrough(d.url, 60000);
+    handOffAfterCancel(d, fileName, ct, size, keys.force);
+    return { cancel: true };
+  };
+  if (Date.now() - state.lastHelloOk <= APP_FRESH_MS) return take();
+  // Uygulama bir süredir aranmadı: önce köprünün yerinde olduğundan emin ol (istek bu sırada bekler).
+  // Uygulama kapalıysa köprü onu indirme gelince kendisi başlatır.
+  return Promise.race([hello().then(() => true), sleep(3000).then(() => false)]).then((answered) => (answered && captureActive() ? take() : {}));
 }
 
 async function handOffAfterCancel(d, fileName, mime, size, forced) {
@@ -701,16 +770,8 @@ async function handOffAfterCancel(d, fileName, mime, size, forced) {
   }
   if (d.type === 'main_frame') restoreTabAfterCancel(d);
   if (!res || res.type !== 'accepted') {
-    // Tarayıcıya geri ver: oturum çerezleriyle kendisi indirsin.
-    try {
-      await api.downloads.download({ url: d.url, filename: fileName || undefined, conflictAction: 'uniquify' });
-    } catch (_) {
-      try {
-        await api.downloads.download({ url: d.url });
-      } catch (_) {
-        /* yok say */
-      }
-    }
+    // Tarayıcıya geri ver.
+    await browserDownload(d.url, fileName);
     if (res && res.type === 'rejected' && res.reason === 'blocked') notify(t('extName'), t('blockedFallback'));
   }
 }

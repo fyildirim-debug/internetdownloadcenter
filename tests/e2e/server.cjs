@@ -1,8 +1,8 @@
 // Aralık destekli, çerez denetimli ve tek kullanımlık bağlantılı test sunucusu.
 const http = require('http');
 const mk = (n) => { const b = Buffer.alloc(n); for (let i = 0; i < n; i++) b[i] = (i * 31 + 7) % 251; return b; };
-const files = { '/file.zip': mk(8 * 1024 * 1024 + 333), '/secure.zip': mk(3 * 1024 * 1024), '/once.zip': mk(2 * 1024 * 1024) };
-let onceUsed = 0;
+const files = { '/file.zip': mk(8 * 1024 * 1024 + 333), '/secure.zip': mk(3 * 1024 * 1024), '/once.zip': mk(2 * 1024 * 1024), '/slow.zip': mk(1024 * 1024), '/kucuk.zip': mk(900), '/not.txt': mk(5000), '/gec.zip': mk(700000), '/soguk.zip': mk(600000) };
+let onceUsed = 0, slowUsed = 0;
 const log = [];
 function send(req, res, name, buf, extra) {
   const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range || '');
@@ -30,6 +30,12 @@ http.createServer((req, res) => {
     // İlk istek (tarayıcınınki) geçer, sonrakiler engellenir: indirme yöneticisi engelleyen site.
     if (onceUsed++ > 0) { res.writeHead(403, { 'Content-Type': 'text/html' }); return res.end('<h1>Download managers are not allowed</h1>'); }
     return send(req, res, 'once.zip', files['/once.zip']);
+  }
+  if (req.url.startsWith('/slow.zip')) {
+    // Tarayıcının isteği hemen, IDC'nin yoklaması 20 sn sonra cevaplanır: Chrome'un dosya adı
+    // için tanıdığı süre (15 sn) bu sırada dolar.
+    if (slowUsed++ === 0) return send(req, res, 'slow.zip', files['/slow.zip']);
+    return setTimeout(() => send(req, res, 'slow.zip', files['/slow.zip']), 20000);
   }
   if (files[req.url]) return send(req, res, req.url.slice(1), files[req.url]);
   res.writeHead(404); res.end();

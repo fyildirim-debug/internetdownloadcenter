@@ -37,6 +37,8 @@ alır, üstüne yeni özellikler ekler. Kodun tamamı özgündür; IDM'den kod, 
 - **Varsayılan indirici:** Eklenti açıkken tarayıcıda başlayan indirmeler IDC'ye geçer.
   - `Alt` + tıklama indirmeyi tarayıcıya bırakır. Hangi tuşun bırakıp hangisinin zorla IDC'ye
     vereceği ayarlanabilir.
+  - Tarayıcıda "her dosyanın kaydedileceği yeri sor" açık olsa bile IDC'nin aldığı dosyada yalnız
+    IDC'nin penceresi açılır.
   - Hangi uzantıların yakalanacağı, hangi uzantı, site ve adreslerin atlanacağı, en küçük dosya
     boyutu ayarlanabilir.
 - **IDM'deki diğer özellikler:**

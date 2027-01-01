@@ -77,6 +77,19 @@ Chromium birlikte çalıştırıldı.
 | Dosya bilgisi penceresi açıkken yakalama | Pencere açılır; boyut, sürdürme desteği ve kategori dolu gelir | Geçti (ekran görüntüsüyle) |
 | İlerleme penceresi | Hız, kalan süre ve parça çubuğu canlı güncellenir | Geçti (ekran görüntüsüyle) |
 
+### Tarayıcıda "her dosyanın kaydedileceği yeri sor" açıkken
+
+`tests/e2e/save-prompt.sh` (Chromium) ve `FIREFOX=/yol/firefox tests/e2e/save-prompt.sh`. 1.0.8 ve
+öncesinde tarayıcının penceresi IDC'ninkinden önce açılıyordu.
+
+| Senaryo | Beklenen | Sonuç |
+|---|---|---|
+| Chromium: normal ve çok küçük dosya | Tarayıcının penceresi açılmaz, IDC indirir | Geçti |
+| Chromium: IDC kapalıyken; IDC 13 sn'den geç cevap verirken | Tarayıcının penceresi açılmaz, IDC indirir | Geçti |
+| Chromium: IDC'nin almadığı tür, reddettiği ve geç reddettiği dosya | Tarayıcının penceresi açılır | Geçti |
+| Firefox 162: normal dosya; program 2 dakikadan uzun süre aranmamışken | Tarayıcının penceresi açılmaz, IDC indirir | Geçti |
+| Zen, Edge, Brave; Windows'ta Chrome | | Denenmedi (aynı eklenti kodu) |
+
 ## Video
 
 | Senaryo | Sonuç |

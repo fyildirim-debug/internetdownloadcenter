@@ -40,4 +40,10 @@ Firefox kimliği `idc@furkanyildirim.com`'dur (`allowed_extensions`).
   kullanılmaz.
 * POST ile başlayan indirmeler, `blob:`/`data:`/`file:` adresleri ve atlama tuşu (varsayılan Alt) basılıyken
   tıklananlar tarayıcıda kalır. Zorlama tuşu ya da sağ tık menüsü kuralları atlar.
+* `downloads.onDeterminingFilename` cevabı, IDC karar verene kadar bekletilir: Chrome kaydetme
+  penceresini ("her dosyanın kaydedileceği yeri sor" ayarı) bu cevaptan önce açmaz. Chrome en çok
+  15 sn bekler; 13. saniyede hâlâ karar yoksa tarayıcıdaki indirme iptal edilir, IDC sonradan almazsa
+  dosya tarayıcıyla yeniden indirilir.
+* Firefox'ta istek `webRequest` ile pencere açılmadan durdurulur; program 2 dakikadır aranmamışsa
+  önce köprüye sorulur, istek bu sırada bekler.
 * Çok küçük dosyalar duraklatılamadan tamamlanabilir; bu durumda tarayıcıdaki dosyaya dokunulmaz.
