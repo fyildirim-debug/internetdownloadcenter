@@ -463,6 +463,7 @@ api.webRequest.onHeadersReceived.addListener(
 // ---------------------------------------------------------------- medya algılama
 
 function detectMedia(d, h) {
+  if (isStoreBlocked(d.url, d.initiator, d.documentUrl)) return;
   const m = classifyMedia(d.url, h, d.statusCode);
   if (!m) return;
   const list = session.media[d.tabId] || (session.media[d.tabId] = []);
@@ -571,6 +572,7 @@ async function handleCreated(item) {
   const finalUrl = item.finalUrl || url;
   if (!/^https?:/i.test(url) || !/^https?:/i.test(finalUrl)) return; // blob:, data:, filesystem:, file:
   if (isPassthrough(url) || isPassthrough(finalUrl)) return;
+  if (isStoreBlocked(url, finalUrl, item.referrer)) return;
   if (!captureActive()) return;
 
   const keys = recentKeys();
@@ -843,12 +845,19 @@ if (menusApi) {
 }
 
 async function forcedDownload(url, referrer, tabId, fileName) {
+  if (isStoreBlocked(url, referrer)) return storeBlocked();
   if (!/^https?:/i.test(url || '')) {
     notify(t('extName'), t('unsupportedUrl'));
     return { type: 'rejected', reason: 'unsupported' };
   }
   const capture = await buildCapture({ url, referrer, tabId, fileName, forced: true });
   return send({ type: 'download', ...capture });
+}
+
+/** Mağaza sürümünde kapalı sitede istenen indirmeyi reddeder ve nedenini söyler. */
+function storeBlocked() {
+  notify(t('extName'), t('siteNotSupported'));
+  return { type: 'rejected', reason: 'unsupported', message: t('siteNotSupported') };
 }
 
 async function mediaRequest(pageUrl, extra, tabId) {
@@ -894,6 +903,10 @@ async function onMenu(info, tab) {
         } catch (_) {
           /* içerik betiği yok: sayfa adresi */
         }
+        if (isStoreBlocked(pageUrl, src)) {
+          storeBlocked();
+          break;
+        }
         if (/^https?:/i.test(src) && !isMediaSite(pageUrl) && !/\.(m3u8|mpd)(\?|$)/i.test(src)) {
           await forcedDownload(src, pageUrl, tabId);
         } else {
@@ -904,7 +917,7 @@ async function onMenu(info, tab) {
       }
       case 'idc-all':
       case 'idc-selection': {
-        const links = await collectLinks(tabId, info.frameId || 0, info.menuItemId === 'idc-selection');
+        const links = (await collectLinks(tabId, info.frameId || 0, info.menuItemId === 'idc-selection')).filter((l) => !isStoreBlocked(l.url));
         if (!links.length) {
           notify(t('extName'), t('noLinks'));
           break;
@@ -950,7 +963,9 @@ async function handleMessage(msg, sender) {
 
     case 'panelConfig':
       return {
-        show: !!(state.config && state.config.videoPanel && state.localEnabled && state.config.enabled !== false),
+        show:
+          !!(state.config && state.config.videoPanel && state.localEnabled && state.config.enabled !== false) &&
+          !isStoreBlocked(sender.url, sender.tab && sender.tab.url),
         appOk: state.appOk,
         language: (state.config && state.config.language) || '',
       };
@@ -968,6 +983,7 @@ async function handleMessage(msg, sender) {
     }
 
     case 'probe': {
+      if (isStoreBlocked(msg.pageUrl, msg.mediaUrl)) return { error: t('siteNotSupported') };
       const req = await mediaRequest(msg.pageUrl, { mediaUrl: msg.mediaUrl || null }, tabId);
       const res = await send({ type: 'media_probe', ...req }, PROBE_TIMEOUT_MS);
       if (res.type === 'media') return { probe: res.probe };
@@ -975,6 +991,7 @@ async function handleMessage(msg, sender) {
     }
 
     case 'mediaDownload': {
+      if (isStoreBlocked(msg.pageUrl, msg.mediaUrl)) return storeBlocked();
       const req = await mediaRequest(msg.pageUrl, msg, tabId);
       return send({ type: 'media_download', ...req });
     }
@@ -987,7 +1004,7 @@ async function handleMessage(msg, sender) {
       const host = tab && /^https?:/i.test(tab.url || '') ? hostOf(tab.url) : '';
       let hostPerm = true;
       try {
-        hostPerm = await api.permissions.contains({ origins: ['<all_urls>'] });
+        hostPerm = await api.permissions.contains({ origins: api.runtime.getManifest().host_permissions });
       } catch (_) {
         /* eski sürüm */
       }
@@ -1001,6 +1018,9 @@ async function handleMessage(msg, sender) {
         media: (session.media[tabId] || []).slice().reverse(),
         pageUrl: tab ? tab.url : '',
         mediaSite: tab ? isMediaSite(tab.url) : false,
+        siteBlocked: !!tab && isStoreBlocked(tab.url),
+        // Herhangi bir sayfada gömülü YouTube videosu olabilir; mağaza sürümü yalnız bilinen siteleri yoklar.
+        canProbe: !STORE_BUILD || (!!tab && isMediaSite(tab.url)),
         version: EXT_VERSION,
         browser: state.browser,
         isFirefox: IS_FIREFOX,

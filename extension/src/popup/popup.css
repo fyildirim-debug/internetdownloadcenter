@@ -73,4 +73,4 @@ li .size { color: var(--muted); white-space: nowrap; }
 .btn:focus-visible { outline: 2px solid var(--blue2); outline-offset: 1px; }
 footer { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
 footer .btn { width: 100%; padding: 8px; }
-.hint { color: var(--muted); font-size: 11px; }
+a.btn { display: inline-block; text-decoration: none; }

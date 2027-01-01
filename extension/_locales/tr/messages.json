@@ -3,7 +3,7 @@
     "message": "Internet Download Center"
   },
   "extDesc": {
-    "message": "Dosyaları, videoları ve akışları Internet Download Center ile indirir: çok bağlantılı hızlandırma, kaldığı yerden devam ve video kalite seçimi."
+    "message": "İndirmeleri Internet Download Center ile yapar: çok bağlantılı hızlandırma, kaldığı yerden devam ve video kalite seçimi."
   },
   "appNotFound": {
     "message": "IDC bulunamadı"
@@ -48,9 +48,6 @@
   },
   "openIdc": {
     "message": "Internet Download Center'ı aç"
-  },
-  "askWhereHint": {
-    "message": "İpucu: Kesintisiz yakalama için tarayıcı ayarlarında \"Her dosyanın nereye kaydedileceğini sor\" seçeneğini kapatın."
   },
   "menuDownloadLink": {
     "message": "IDC ile indir"
@@ -119,5 +116,11 @@
   },
   "genericError": {
     "message": "Bir hata oluştu"
+  },
+  "getApp": {
+    "message": "IDC'yi indir"
+  },
+  "siteNotSupported": {
+    "message": "Bu sitede indirme desteklenmiyor."
   }
 }

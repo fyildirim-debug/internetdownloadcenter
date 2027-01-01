@@ -3,6 +3,7 @@
 #   cargo build -p internet-download-center -p idc-host --features internet-download-center/custom-protocol
 #   node extension/build.mjs && tests/e2e/save-prompt.sh
 # Firefox için: FIREFOX=/yol/firefox tests/e2e/save-prompt.sh
+# Chrome Web Mağazası paketi için: TEST=store.cjs tests/e2e/save-prompt.sh (yt-dlp PATH'te olmalı)
 set -e
 T=$(cd "$(dirname "$0")"; pwd); ROOT=$(cd "$T/../.."; pwd)
 export WORK=${WORK:-$(mktemp -d)} ROOT T
@@ -23,6 +24,6 @@ dbus-run-session -- bash -c '
   xfwm4 --compositor=off >/dev/null 2>&1 & WM=$!
   "$ROOT/target/debug/internet-download-center" --background > "$WORK/app.log" 2>&1 & APP=$!
   sleep 3; R=0
-  if [ -n "$FIREFOX" ]; then python3 "$T/firefox-prompt.py" || R=$?; else node "$T/save-prompt.cjs" || R=$?; fi
+  if [ -n "$FIREFOX" ]; then python3 "$T/firefox-prompt.py" || R=$?; else node "$T/${TEST:-save-prompt.cjs}" || R=$?; fi
   kill $APP $WM 2>/dev/null; exit $R
 ' 2> "$WORK/oturum.log"

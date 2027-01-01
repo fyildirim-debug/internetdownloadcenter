@@ -79,6 +79,16 @@ function isMediaSite(url) {
   return MEDIA_SITE_RE.test(hostOf(url));
 }
 
+// Chrome Web Mağazası YouTube videosu indirmeyi kolaylaştıran eklentileri yasaklar. build.mjs
+// mağaza paketinde bu değeri `true` yapar; o pakette YouTube'da hiçbir indirme özelliği çalışmaz.
+const STORE_BUILD = false;
+const STORE_BLOCKED_RE = /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|youtubekids\.com|googlevideo\.com)$/i;
+
+/** Adreslerden biri mağaza sürümünde kapalı bir siteye mi ait. */
+function isStoreBlocked(...urls) {
+  return STORE_BUILD && urls.some((u) => u && STORE_BLOCKED_RE.test(hostOf(u)));
+}
+
 /** `*` ve `?` jokerli, büyük/küçük harf duyarsız eşleşme. */
 function wildcardMatch(pattern, text) {
   pattern = String(pattern || '').trim().toLowerCase();

@@ -79,14 +79,13 @@ async function render() {
   document.getElementById('siteLabel').textContent = L('disableOnSite', [st.host || '']);
   document.getElementById('siteDisabled').checked = st.siteDisabled;
 
-  // Chromium'da "Her dosyanın nereye kaydedileceğini sor" açıksa yakalama çakışabilir.
-  document.getElementById('hint').hidden = st.isFirefox;
-
   const list = document.getElementById('mediaList');
   list.textContent = '';
   const media = st.media || [];
   document.getElementById('mediaCount').textContent = media.length ? String(media.length) : '';
-  document.getElementById('mediaEmpty').hidden = media.length > 0 || st.mediaSite;
+  const empty = document.getElementById('mediaEmpty');
+  empty.hidden = !st.siteBlocked && (media.length > 0 || st.mediaSite);
+  empty.textContent = L(st.siteBlocked ? 'siteNotSupported' : 'noMedia');
   for (const m of media) {
     const li = document.createElement('li');
     li.tabIndex = 0;
@@ -118,7 +117,7 @@ async function render() {
     list.appendChild(li);
   }
   const probeBtn = document.getElementById('probePage');
-  probeBtn.hidden = !st.appOk || !/^https?:/i.test(st.pageUrl || '');
+  probeBtn.hidden = !st.canProbe || !st.appOk || !/^https?:/i.test(st.pageUrl || '');
   probeBtn.textContent = st.mediaSite ? L('downloadPageVideo') : L('probePage');
 }
 
@@ -145,7 +144,7 @@ document.getElementById('retry').addEventListener('click', async (e) => {
 
 document.getElementById('grant').addEventListener('click', async () => {
   try {
-    await api.permissions.request({ origins: ['<all_urls>'] });
+    await api.permissions.request({ origins: api.runtime.getManifest().host_permissions });
   } catch (_) {
     /* kullanıcı reddetti */
   }

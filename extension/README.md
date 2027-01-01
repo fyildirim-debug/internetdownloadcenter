@@ -14,7 +14,8 @@ node extension/build.mjs
 |---|---|
 | `build/chromium/` | Chromium tabanlı tarayıcılar, "Paketlenmemiş öğe yükle" |
 | `build/firefox/` | Firefox ailesi (`about:debugging` → geçici eklenti) |
-| `build/idc-chromium.zip` | Mağaza yüklemesi |
+| `build/idc-chromium.zip` | Elle kurulum için arşiv |
+| `build/idc-chrome-web-store.zip` | Chrome Web Mağazası yüklemesi; ayrıntı: [store/README.md](store/README.md) |
 | `build/idc-firefox.xpi` | AMO imzası sonrası kurulum |
 
 Kimlikler `ids.json` içindedir. Chromium kimliği manifestteki sabit `key` alanından gelir
@@ -27,8 +28,6 @@ Firefox kimliği `idc@furkanyildirim.com`'dur (`allowed_extensions`).
   IDC kurulum klasöründeki `extension/chromium`.
 * **Firefox:** imzalı `.xpi` gerekir (`web-ext sign --channel unlisted`). Geliştirici sürümü, Nightly,
   Zen ve LibreWolf'ta `about:config` → `xpinstall.signatures.required = false` ile imzasız `.xpi` kurulabilir.
-* Tarayıcı ayarlarındaki **"Her dosyanın nereye kaydedileceğini sor"** seçeneği kapalı olmalıdır; açıkken
-  kaydetme penceresi yakalamadan önce görünebilir.
 
 ## Nasıl çalışır
 

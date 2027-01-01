@@ -5,7 +5,9 @@
 // Çıktı:
 //   build/chromium/        Chrome, Edge, Brave, Opera, Vivaldi için paketlenmemiş eklenti
 //   build/firefox/         Firefox, Zen, LibreWolf, Floorp için
+//   build/chromium-store/  Chrome Web Mağazası sürümü (YouTube kapalı, dar izinler, `key` yok)
 //   build/idc-chromium.zip
+//   build/idc-chrome-web-store.zip
 //   build/idc-firefox.xpi
 
 import fs from 'node:fs';
@@ -72,6 +74,41 @@ function chromiumManifest() {
   return m;
 }
 
+/**
+ * Chrome Web Mağazası: `key` alanı kabul edilmez (kimliği mağaza verir) ve yalnız gereken izinler
+ * istenir. `tabs` gerekmez: adres ve başlık zaten site izniyle okunur.
+ */
+function storeManifest() {
+  const m = chromiumManifest();
+  delete m.key;
+  m.permissions = m.permissions.filter((p) => p !== 'tabs');
+  m.host_permissions = ['http://*/*', 'https://*/*'];
+  return m;
+}
+
+/** Mağaza YouTube'dan indirmeyi yasaklar: o siteye özgü kod pakete hiç girmez, site de engellenir. */
+const STORE_EDITS = {
+  'rules.js': [
+    ['const STORE_BUILD = false;', 'const STORE_BUILD = true;'],
+    ['youtube\\.com|youtu\\.be|youtube-nocookie\\.com|vimeo', 'vimeo'],
+  ],
+  'content.js': [
+    [/\n      if \(host\.endsWith\('youtube\.com'\)\) \{[\s\S]*?\n      \}/, ''],
+    ["info.probe && !/youtube|youtu\\.be/.test(location.hostname) ? streamUrl : null", 'info.probe ? streamUrl : null'],
+    [/\n    \/\/ SPA gezintileri[^\n]*\n    window\.addEventListener\('yt-navigate-finish', \(\) => \{[\s\S]*?\n    \}\);/, ''],
+  ],
+};
+
+function source(file, store) {
+  let s = fs.readFileSync(path.join(SRC, file), 'utf8');
+  for (const [from, to] of (store && STORE_EDITS[file]) || []) {
+    const next = s.replace(from, () => to);
+    if (next === s) throw new Error(`mağaza sürümü: ${file} içinde beklenen kod bulunamadı: ${from}`);
+    s = next;
+  }
+  return s;
+}
+
 function firefoxManifest() {
   const m = baseManifest();
   m.background = { scripts: ['background.js'] };
@@ -106,13 +143,13 @@ function copyDir(from, to, filter = () => true) {
   }
 }
 
-function buildTarget(name, manifest) {
+function buildTarget(name, manifest, store = false) {
   const dir = path.join(OUT, name);
   rmrf(dir);
   fs.mkdirSync(dir, { recursive: true });
-  const bg = BACKGROUND_PARTS.map((f) => `// ---- ${f}\n` + fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n');
+  const bg = BACKGROUND_PARTS.map((f) => `// ---- ${f}\n` + source(f, store)).join('\n');
   fs.writeFileSync(path.join(dir, 'background.js'), `'use strict';\n${bg}`);
-  fs.copyFileSync(path.join(SRC, 'content.js'), path.join(dir, 'content.js'));
+  fs.writeFileSync(path.join(dir, 'content.js'), source('content.js', store));
   fs.copyFileSync(path.join(SRC, 'compat.js'), path.join(dir, 'compat.js'));
   copyDir(path.join(SRC, 'popup'), path.join(dir, 'popup'));
   copyDir(path.join(SRC, 'icons'), path.join(dir, 'icons'), (p) => p.endsWith('.png') || fs.statSync(p).isDirectory());
@@ -209,7 +246,9 @@ function writeZip(dir, zipPath) {
 fs.mkdirSync(OUT, { recursive: true });
 const chromium = buildTarget('chromium', chromiumManifest());
 const firefox = buildTarget('firefox', firefoxManifest());
+const store = buildTarget('chromium-store', storeManifest(), true);
 writeZip(chromium, path.join(OUT, 'idc-chromium.zip'));
+writeZip(store, path.join(OUT, 'idc-chrome-web-store.zip'));
 writeZip(firefox, path.join(OUT, 'idc-firefox.xpi'));
 // Sürüm derlemesinde bu sürümün Mozilla imzalı paketi varsa o kullanılır: uygulamanın içinden
 // kurulan eklenti de imzalı olur. Geliştirirken kullanılmaz, yoksa koddaki değişiklik görünmez.
@@ -223,3 +262,4 @@ console.log('  ' + path.relative(process.cwd(), chromium) + '  (kimlik ' + IDS.c
 console.log('  ' + path.relative(process.cwd(), firefox) + '  (kimlik ' + IDS.gecko + ')');
 console.log('  ' + path.relative(process.cwd(), path.join(OUT, 'idc-chromium.zip')));
 console.log('  ' + path.relative(process.cwd(), path.join(OUT, 'idc-firefox.xpi')));
+console.log('  ' + path.relative(process.cwd(), path.join(OUT, 'idc-chrome-web-store.zip')) + '  (Chrome Web Mağazası)');

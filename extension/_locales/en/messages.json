@@ -3,7 +3,7 @@
     "message": "Internet Download Center"
   },
   "extDesc": {
-    "message": "Downloads files, videos and streams with Internet Download Center: multi-connection acceleration, resume and video quality selection."
+    "message": "Hands your downloads to Internet Download Center: multi-connection speed, resume and video quality selection."
   },
   "appNotFound": {
     "message": "IDC not found"
@@ -48,9 +48,6 @@
   },
   "openIdc": {
     "message": "Open Internet Download Center"
-  },
-  "askWhereHint": {
-    "message": "Tip: turn off \"Ask where to save each file\" in browser settings for seamless capture."
   },
   "menuDownloadLink": {
     "message": "Download with IDC"
@@ -119,5 +116,11 @@
   },
   "genericError": {
     "message": "Something went wrong"
+  },
+  "getApp": {
+    "message": "Get IDC"
+  },
+  "siteNotSupported": {
+    "message": "Downloading is not supported on this site."
   }
 }
